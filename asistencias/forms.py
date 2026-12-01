@@ -81,7 +81,7 @@ def _etiqueta_designacion(designacion):
     ]
 
     if designacion.espacio_curricular_id:
-        partes.append(designacion.espacio_curricular.nombre)
+        partes.append(designacion.materia_y_carrera)
 
     return " — ".join(partes)
 
@@ -180,6 +180,7 @@ class RegistroAsistenciaForm(forms.ModelForm):
             "persona",
             "cargo",
             "espacio_curricular",
+            "carrera",
         ).distinct()
 
         self.fields["marca"].queryset = marcas_vigentes.distinct()

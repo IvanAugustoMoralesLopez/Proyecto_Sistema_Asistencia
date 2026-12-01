@@ -12,6 +12,7 @@
                     <h1 class="encabezado-planilla__titulo">Cargar el certificado</h1>
                     <p class="encabezado-planilla__subtitulo">
                         {{ registro.designacion.persona.apellido_nombre }} ·
+                        {{ registro.designacion.materia_y_carrera }} ·
                         {{ registro.fecha|date:"d/m/Y" }} ·
                         {{ registro.marca.etiqueta }}
                         ({{ registro.horas_inasistidas|floatformat:"-2" }} hs sin cubrir)

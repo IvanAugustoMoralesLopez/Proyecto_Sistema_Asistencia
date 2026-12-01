@@ -3975,7 +3975,7 @@ class PaginadoYRevisionDelDiaTests(BaseAsistenciaTests):
             [r.pk for r in respuesta.context["pagina"]], [pendiente.pk]
         )
         self.assertEqual(respuesta.context["pagina"].paginator.per_page, 100)
-        # «Asistencia del día» vuelve al día revisado, no a hoy.
+        # «Asistencia diaria» vuelve al día revisado, no a hoy.
         self.assertContains(
             respuesta,
             f'{reverse("asistencia:registro_diario")}?fecha=2026-09-14',

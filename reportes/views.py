@@ -83,6 +83,7 @@ def parametros(request):
         "nombre_oficina",
         "ciclo_lectivo",
         "limite_inasistencias_anual",
+        "mes_inicio_ciclo",
     )
     instancia = ParametroSistema.obtener()
     # Foto previa: is_valid() ya modifica la instancia en memoria.

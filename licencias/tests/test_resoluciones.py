@@ -144,6 +144,7 @@ class ResolucionesVistasTests(TestCase):
     def test_se_adjunta_un_pdf(self):
         self.client.force_login(self.operador)
         respuesta = self.client.post(self._url_gestion(), {
+            'tipo': 'RESOLUCION',
             'descripcion': 'Resolución externa N° 9',
             'archivo': SimpleUploadedFile('otra.pdf', b'%PDF-1.4 otra'),
         })
@@ -153,6 +154,7 @@ class ResolucionesVistasTests(TestCase):
     def test_un_archivo_que_no_es_pdf_se_rechaza_y_no_se_guarda(self):
         self.client.force_login(self.operador)
         respuesta = self.client.post(self._url_gestion(), {
+            'tipo': 'RESOLUCION',
             'descripcion': 'Falsa',
             'archivo': SimpleUploadedFile('falsa.pdf', b'MZ no es un pdf'),
         })

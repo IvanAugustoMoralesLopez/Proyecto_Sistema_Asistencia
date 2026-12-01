@@ -77,7 +77,7 @@
                                     </div>
                                     {% if u.tope %}
                                         <div class="small {% if u.tope.cerca %}text-warning-emphasis fw-semibold{% else %}text-secondary{% endif %}">
-                                            Usó {{ u.tope.usados }} de {{ u.tope.tope }} días{% if u.tope.cerca %}: le quedan {{ u.tope.quedan }}{% endif %}
+                                            Usó {{ u.tope.usados }} de {{ u.tope.tope }} días {{ u.tope.computo }}{% if u.tope.cerca %}: le quedan {{ u.tope.quedan }}{% endif %}
                                         </div>
                                         <div class="progress" role="progressbar" aria-label="Días usados de {{ u.nombre }}" aria-valuenow="{{ u.tope.porcentaje }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px;">
                                             <div class="progress-bar {% if u.tope.cerca %}bg-warning{% endif %}" style="width: {{ u.tope.porcentaje }}%"></div>

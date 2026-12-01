@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Formulario DL-01 · Disposición {{ hoja.numero }}/{{ hoja.anio }}{% endblock %}
+{% block seccion %}informe-licencias{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dl01.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dl01-acciones">
+    <a class="btn btn-outline-secondary" href="{{ volver }}">← Volver</a>
+    <button class="btn btn-primary" type="button" id="btn-imprimir-dl01">
+        <i class="bi bi-printer"></i> Imprimir
+    </button>
+</div>
+
+<article class="dl01">
+    <header class="dl01__cabecera">
+        <h1>Formulario DL-01</h1>
+        <p>Disposición de licencia / permiso / inasistencia</p>
+    </header>
+
+    <section class="dl01__fila dl01__fila--4">
+        <div><span>Disposición N°</span><strong>{{ hoja.numero }}/{{ hoja.anio }}</strong></div>
+        <div><span>Código de oficina</span>{{ hoja.oficina|default:"—" }}</div>
+        <div><span>Código de anexo</span>{{ hoja.unidad.codigo_anexo|default:"—" }}</div>
+        <div><span>Sello regional (A.S. N°)</span>{{ hoja.sello|default:"—" }}</div>
+    </section>
+    <section class="dl01__fila dl01__fila--3">
+        <div><span>Unidad educativa N°</span>{{ hoja.unidad.numero|default:"—" }}</div>
+        <div><span>Descripción</span>{{ hoja.unidad_nombre|default:"—" }}</div>
+        <div><span>Nivel / modalidad</span>{{ hoja.unidad.nivel_modalidad|default:"—" }}</div>
+    </section>
+
+    <h2>Datos del agente</h2>
+    <section class="dl01__fila dl01__fila--4">
+        <div><span>Apellido</span>{{ hoja.apellido }}</div>
+        <div><span>Nombres</span>{{ hoja.nombres|default:"—" }}</div>
+        <div><span>{{ hoja.persona.tipo_documento|default:"DNI" }}</span>{{ hoja.persona.dni }}</div>
+        <div><span>Sexo</span>{{ hoja.persona.get_sexo_display|default:"—" }}</div>
+    </section>
+
+    <h2>Cargos y materias afectados</h2>
+    {% for b in hoja.bloques %}
+    <section class="dl01__bloque">
+        <div class="dl01__fila dl01__fila--4">
+            <div><span>Código de cargo</span>{{ b.designacion.cargo.codigo }}</div>
+            <div><span>Cargo</span>{{ b.designacion.cargo.descripcion }}</div>
+            <div><span>Situación de revista</span>{{ b.situacion|default:"—" }}</div>
+            <div><span>Horas cátedra</span>{{ b.designacion.hs_catedra|default_if_none:"—" }}</div>
+        </div>
+        <div class="dl01__fila dl01__fila--4">
+            <div class="dl01__doble"><span>Asignatura</span>{{ b.designacion.espacio_curricular.nombre|default:"—" }}</div>
+            <div class="dl01__doble"><span>Carrera</span>{{ b.designacion.carrera.nombre|default:"—" }}</div>
+        </div>
+        <div class="dl01__fila dl01__fila--4">
+            <div><span>Año / curso</span>{{ b.designacion.anio_curso|default:"—" }}</div>
+            <div><span>División / sección</span>{{ b.designacion.division_seccion|default:"—" }}</div>
+            <div><span>Turno</span>{{ b.designacion.turno|default:"—" }}</div>
+            <div><span>Clase</span>{{ b.clase|default:"—" }}</div>
+        </div>
+        <div class="dl01__fila dl01__fila--4">
+            <div><span>Código</span>{{ b.articulo.cod_licencia|default:"—" }}</div>
+            <div><span>Artículo</span>{{ b.articulo.articulo|default:"—" }}</div>
+            <div class="dl01__doble"><span>Descripción</span>{{ b.articulo.tipo_licencia|default:"Sin artículo imputado" }}</div>
+        </div>
+        <div class="dl01__fila dl01__fila--4">
+            <div><span>Forma de pago</span>{{ b.articulo.goce_haberes|default:"—" }}</div>
+            <div><span>Justifica</span>{% if b.justifica is None %}—{% else %}{{ b.justifica|yesno:"Sí,No" }}{% endif %}</div>
+            <div><span>Desde</span>{{ b.desde|date:"d/m/Y" }}</div>
+            <div><span>Hasta</span>{% if b.hasta %}{{ b.hasta|date:"d/m/Y" }}{% else %}Sin fecha de fin{% endif %}</div>
+        </div>
+    </section>
+    {% endfor %}
+
+    <section class="dl01__fila dl01__fila--2">
+        <div><span>N° de formulario recibido</span>{{ hoja.formulario|default:"—" }}</div>
+        <div><span>Materias y cargos</span>{{ hoja.bloques|length }}</div>
+    </section>
+
+    <footer class="dl01__firmas">
+        <div>Lugar y fecha</div>
+        <div>Firma del agente</div>
+        <div>Firma y sello de la autoridad</div>
+    </footer>
+</article>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+document.getElementById("btn-imprimir-dl01").addEventListener("click", function () { window.print(); });
+</script>
+{% endblock %}

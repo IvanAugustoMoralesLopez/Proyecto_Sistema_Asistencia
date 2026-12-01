@@ -5,8 +5,8 @@ sistema para que cumpla la versión 2.0 tal como está escrita. Los que ya
 cumplían quedan indicados como "sin cambios".
 
 Las pruebas automáticas pasan todas (`python manage.py test`, sobre
-MariaDB): eran 546, 607 al cerrar la v2.0 y 827 al 25/11/2026, con las
-correcciones del final de este documento.
+MariaDB): eran 546, 607 al cerrar la v2.0, 827 al 25/11/2026 y 911 al
+01/12/2026, con las correcciones y mejoras del final de este documento.
 
 ## Decisiones tomadas
 
@@ -118,3 +118,31 @@ emitidas, agrupadas por número con todas sus materias (RN-11).
 | asistencias | Los textos ya no dicen que corregir una jornada o un mes cerrado «requiere autorización de Secretaría»: los tres roles tienen el mismo acceso (RF-19). «Revisado por Secretaría» pasa a «Validado». |
 | reportes | Alertas › Topes ya no dice que se descuentan los feriados (RF-10: no se descuentan). Documentación de roles al día; las pruebas viejas de roles con jerarquía se reemplazaron por pruebas de acceso igual para los tres. Migración `0004`: «Bedelía» con tilde. |
 | licencias | Editar licencia mostraba los mensajes dos veces; el listado tenía texto suelto al final de la plantilla. |
+
+## Mejoras (01/12/2026)
+
+| N° | Mejora | Qué se hizo |
+|---|---|---|
+| 1 | Created_by en la base (RF-20) | `creado_por` y `creado_en` en personas, designaciones, licencias, PDF adjuntos, calendario, cargos, carreras, materias, instrumentos y artículos (`reportes/autoria.py`). Se ven al pie del legajo, la designación y la licencia. Los registros anteriores quedan sin el dato. Los legajos pasan a registrarse en la bitácora (alta y modificación). |
+| 2 | Orden de columnas | En *Designaciones*, Espacio curricular y Carrera van antes de Tipo, N°, Año y Org. emisor, que son una sola norma. |
+| 3 | Carreras y vigencia | Columna *Carrera* en *Designaciones*, y la carrera junto a la materia en asistencia diaria, carga, historial (pantalla y CSV), recepción, detalle, pendientes, licencias, planilla mensual (pantalla y CSV) y alertas. La vigencia se separa en *Desde* y *Hasta*. |
+| 4 | N° de formulario de la licencia | Columna y buscador en *Licencias otorgadas*. Al cambiarlo en una materia se copia a todas las del mismo pedido. |
+| 5 | Asistencia diaria | «Asistencia del día» pasa a llamarse «Asistencia diaria» en el menú, los títulos y los botones. Las direcciones no cambian. |
+| 6 | Emitir disposiciones | Ayuda «¿Qué es emitir y qué pasa al hacerlo?» y confirmación con el resumen de lo que se numera y lo que queda afuera. Se corrigió el texto que decía que la licencia se numera al guardarla, el botón que no aparecía en un mes sin renglones y el comando `emitir_disposiciones`, que fallaba en ese caso. |
+| 7 | Formulario DL-01 | El botón «Resoluciones» de *Licencias otorgadas* pasa a «Formulario DL-01». Cada PDF adjunto es un DL-01 o una resolución ministerial (RF-16 los distingue). Hoja DL-01 para imprimir, una por disposición y solo si ya tiene número (diseño propio). |
+| 8 | Topes de licencia (RN-08) | Apartado *Licencias › Topes de licencia*, por docente y por artículo (editable). Una sola cuenta en todo el sistema (`licencias/topes.py`): por código, en días hábiles o corridos según el artículo, incluye lo imputado en la planilla mensual. La planilla avisa si se supera el tope, pero deja guardar. El mes de inicio del ciclo se cambia en *Parámetros*. |
+
+Cambios de cuenta a tener presentes: Alertas › Topes sumaba por número de
+artículo y mezclaba códigos con topes distintos (por ejemplo, los 10 días con
+goce y los 4 sin goce del 323); ahora va por código. Licencia anual (2-1)
+pasa a contarse en días corridos, como dice el nomenclador.
+
+Para confirmar con administración: para suplentes, el Excel da 15 días al
+340-A y 5 al 340-E, y el nomenclador cargado da 30 y 10. Se dejó el
+nomenclador.
+
+| App | Migración | Qué hace |
+|---|---|---|
+| personal | `0008_creado_por` | Autoría en legajos, designaciones y catálogos. |
+| asistencias | `0014_calendario_creado_por` | Autoría en el calendario escolar. |
+| licencias | `0015_creado_por_topes_y_dl01` | Autoría, días hábiles o corridos del tope, tope cambiado a mano y tipo de PDF adjunto. |

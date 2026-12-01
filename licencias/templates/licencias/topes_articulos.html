@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Topes por artículo{% endblock %}
+{% block seccion %}informe-licencias{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <p class="ruta mb-1">Licencias / Topes de licencia / Por artículo</p>
+    <h1 class="h3 mb-1">Topes de licencia</h1>
+    <p class="text-secondary mb-0">
+        Cuántos días por año permite cada artículo. Vacío significa que no tiene tope numérico.
+    </p>
+</div>
+
+{% include "licencias/_tabs_topes.html" with tab_topes="articulos" %}
+
+<form method="get" class="card card-body mb-3">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="{{ form.q.id_for_label }}">{{ form.q.label }}</label>
+            {{ form.q }}
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="{{ form.sit_rev.id_for_label }}">{{ form.sit_rev.label }}</label>
+            {{ form.sit_rev }}
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="{{ form.mostrar.id_for_label }}">{{ form.mostrar.label }}</label>
+            {{ form.mostrar }}
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Buscar</button>
+            <a class="btn btn-outline-secondary" href="{% url 'licencias:topes_articulos' %}">Limpiar</a>
+        </div>
+    </div>
+</form>
+
+<p class="text-muted small">
+    Un tope cambiado acá vale desde que se guarda, queda en la bitácora y no se pierde al actualizar el nomenclador.
+    Si una licencia supera el tope, se puede cargar igual con una resolución de excepción.
+</p>
+
+<form method="post" id="form-topes">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="guardar">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Código</th>
+                    <th>Artículo</th>
+                    <th>Motivo</th>
+                    <th>Sit. revista</th>
+                    <th>Goce de haberes</th>
+                    <th>Plazo según el nomenclador</th>
+                    <th>Tope (días por año)</th>
+                    <th>Se cuentan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in articulos %}
+                    <tr>
+                        <td class="text-nowrap">{{ a.cod_licencia }}</td>
+                        <td class="text-nowrap">{{ a.articulo }}</td>
+                        <td>{{ a.tipo_licencia }}</td>
+                        <td>{{ a.sit_rev }}</td>
+                        <td>{{ a.goce_haberes }}</td>
+                        <td class="small">{{ a.plazo|default:"—" }}</td>
+                        <td>
+                            <input class="form-control form-control-sm" style="width: 6rem;" type="number"
+                                   min="1" max="{{ tope_maximo }}" name="tope-{{ a.pk }}"
+                                   value="{{ a.tope_dias_anual|default_if_none:'' }}" placeholder="Sin tope"
+                                   aria-label="Tope de {{ a.articulo }} ({{ a.cod_licencia }})"
+                                   {% if not puede_editar %}disabled{% endif %}>
+                            {% if a.tope_editado %}<span class="badge text-bg-info mt-1">Cambiado a mano</span>{% endif %}
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" style="width: 8rem;" name="computo-{{ a.pk }}"
+                                    aria-label="Cómo se cuentan los días de {{ a.articulo }} ({{ a.cod_licencia }})"
+                                    {% if not puede_editar %}disabled{% endif %}>
+                                {% for valor, texto in computos %}
+                                    <option value="{{ valor }}" {% if a.tope_computo == valor %}selected{% endif %}>{{ texto }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8" class="text-center text-muted py-4">No hay artículos con estos criterios.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if puede_editar and articulos %}
+        <button class="btn btn-primary" type="submit">Guardar topes</button>
+    {% endif %}
+</form>
+{% endblock %}

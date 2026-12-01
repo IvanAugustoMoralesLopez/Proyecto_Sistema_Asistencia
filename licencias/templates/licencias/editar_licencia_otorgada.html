@@ -93,6 +93,7 @@
                  <div class="col-md-3">
                     {{ form.nro_formulario.label_tag }}
                     {{ form.nro_formulario }}
+                    {% if licencia.grupo %}<div class="form-text">Se copia a todas las materias de este pedido.</div>{% endif %}
 
                     {% for error in form.nro_formulario.errors %}
                         <div class="text-danger small">{{ error }}</div>

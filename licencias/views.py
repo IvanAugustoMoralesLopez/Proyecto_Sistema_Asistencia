@@ -1,3 +1,4 @@
+from collections import Counter
 from urllib.parse import urlencode
 import csv
 import os
@@ -8,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.dateparse import parse_date
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -26,9 +28,11 @@ from asistencias.services import (
     registros_huerfanos_de_licencia,
 )
 
-from .dias import fecha_de_hoy, mes_vecino
+from .dias import COMPUTO_CHOICES, ciclo_de, fecha_de_hoy, mes_vecino
 from .forms import (
     FiltroLicenciasForm,
+    FiltroTopesArticulosForm,
+    FiltroTopesForm,
     LicenciaDocenteForm,
     LicenciaOtorgadaForm,
     ResolucionAdjuntaForm,
@@ -37,13 +41,20 @@ from .licencia_docente import (
     crear_licencia_docente,
     cortar,
     dias_del_tope,
+    igualar_nro_formulario,
     licencias_del_grupo,
     materias_afectadas,
     motivos_frecuentes,
     prorrogar,
     ultimas_licencias,
 )
-from .models import LicenciaArticulo, LicenciaOtorgada, ResolucionAdjunta
+from .dl01 import hoja_dl01
+from .models import (
+    LicenciaArticulo,
+    LicenciaOtorgada,
+    RenglonMensual,
+    ResolucionAdjunta,
+)
 from .planilla_mensual import (
     articulos_para_renglon,
     corregir_disposiciones,
@@ -56,6 +67,9 @@ from .planilla_mensual import (
     previsualizar_disposiciones_planilla,
     procesar_mes,
 )
+from .topes import topes_por_docente, topes_superados
+
+
 @login_required
 @permission_required("licencias.view_licenciaotorgada", raise_exception=True)
 def reporte_mensual_licencias(request, anio: int, mes: int):
@@ -172,6 +186,8 @@ def listado_licencias_otorgadas(request):
     licencias = LicenciaOtorgada.objects.select_related(
         "designacion__persona",
         "designacion__cargo",
+        "designacion__espacio_curricular",
+        "designacion__carrera",
         "articulo",
     ).order_by("-desde", "-id")
 
@@ -192,6 +208,10 @@ def listado_licencias_otorgadas(request):
         licencias = licencias.filter(
             Q(designacion__persona__apellido_nombre__icontains=docente)
         )
+
+    nro_formulario = (datos.get("nro_formulario") or "").strip()
+    if nro_formulario:
+        licencias = licencias.filter(nro_formulario__icontains=nro_formulario)
 
     articulo = datos.get("articulo")
 
@@ -244,11 +264,22 @@ def editar_licencia_otorgada(request, licencia_id):
         )
 
         if form.is_valid():
-            licencia = form.save()
-            messages.success(
-                request,
-                "La licencia se actualizó correctamente."
-            )
+            with transaction.atomic():
+                licencia = form.save()
+                otras = (
+                    igualar_nro_formulario(licencia)
+                    if "nro_formulario" in form.changed_data
+                    else 0
+                )
+
+            mensaje = "La licencia se actualizó correctamente."
+            if otras:
+                mensaje += (
+                    " El N° de formulario también se cambió en "
+                    f"{otras} materia{'s' if otras != 1 else ''} más del mismo pedido."
+                )
+            messages.success(request, mensaje)
+
             _marcar_y_avisar(request, licencia)
 
             url_listado = reverse("licencias:listado_licencias_otorgadas")
@@ -307,7 +338,10 @@ def generador_disposiciones(request):
 @permission_required("licencias.change_licenciaotorgada", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def resoluciones_licencia(request, licencia_id):
-    """RF-16: lista las resoluciones de una licencia y permite adjuntar otra."""
+    """
+    RF-16: PDF de una licencia (el DL-01 firmado y las resoluciones) y alta de
+    otro. El DL-01 es uno por pedido: se listan los de todas sus materias.
+    """
     licencia = get_object_or_404(
         LicenciaOtorgada.objects.select_related("designacion__persona", "articulo"),
         pk=licencia_id,
@@ -319,15 +353,17 @@ def resoluciones_licencia(request, licencia_id):
             resolucion = form.save(commit=False)
             resolucion.licencia = licencia
             resolucion.save()
-            messages.success(request, "La resolución se adjuntó correctamente.")
+            messages.success(request, f"{resolucion.get_tipo_display()}: el PDF se adjuntó correctamente.")
             return redirect("licencias:resoluciones_licencia", licencia_id=licencia.pk)
-        messages.error(request, "Revise los datos de la resolución.")
+        messages.error(request, "Revise los datos del documento.")
     else:
         form = ResolucionAdjuntaForm()
 
     return render(request, "licencias/resoluciones_licencia.html", {
         "licencia": licencia,
-        "resoluciones": licencia.resoluciones.all(),
+        "resoluciones": ResolucionAdjunta.objects.filter(
+            licencia__in=licencias_del_grupo(licencia)
+        ).select_related("creado_por"),
         "form": form,
     })
 
@@ -342,6 +378,57 @@ def descargar_resolucion(request, resolucion_id):
         as_attachment=True,
         filename=os.path.basename(resolucion.archivo.name),
         content_type="application/pdf",
+    )
+
+
+# ───────────── Formulario DL-01 para imprimir ─────────────
+
+def _hoja_dl01(request, persona, numero, anio, volver):
+    hoja = hoja_dl01(persona, numero, anio)
+    if hoja is None:
+        raise Http404("No hay materias con esa disposición")
+    return render(request, "licencias/dl01.html", {
+        "hoja": hoja,
+        "volver": _volver_seguro(request) or volver,
+    })
+
+
+SIN_DISPOSICION = (
+    "El formulario DL-01 se imprime cuando la disposición ya tiene número: "
+    "se asigna al emitir las disposiciones del mes."
+)
+
+
+@login_required
+@permission_required("licencias.view_licenciaotorgada", raise_exception=True)
+def dl01_licencia(request, licencia_id):
+    """DL-01 de una licencia, con todas sus materias (RN-11)."""
+    licencia = get_object_or_404(
+        LicenciaOtorgada.objects.select_related("designacion__persona"), pk=licencia_id,
+    )
+    detalle = reverse("licencias:detalle_licencia", args=[licencia.pk])
+    if not licencia.disp_numero:
+        messages.warning(request, SIN_DISPOSICION)
+        return redirect(detalle)
+    return _hoja_dl01(
+        request, licencia.designacion.persona, licencia.disp_numero, licencia.disp_anio, detalle,
+    )
+
+
+@login_required
+@permission_required("licencias.view_licenciaotorgada", raise_exception=True)
+def dl01_renglon(request, renglon_id):
+    """DL-01 de una disposición de la planilla mensual (permiso, inasistencia o licencia)."""
+    renglon = get_object_or_404(
+        RenglonMensual.objects.select_related("designacion__persona"), pk=renglon_id,
+    )
+    planilla = reverse("licencias:planilla_mensual", args=[renglon.anio, renglon.mes])
+    if not renglon.disp_numero:
+        messages.warning(request, SIN_DISPOSICION)
+        return redirect(planilla)
+    return _hoja_dl01(
+        request, renglon.designacion.persona, renglon.disp_numero, renglon.disp_anio,
+        f"{planilla}#disposiciones-del-mes",
     )
 
 
@@ -448,13 +535,29 @@ def planilla_mensual(request, anio: int, mes: int):
 
     cuadros = cuadros_del_mes(anio, mes)
     articulos = list(LicenciaArticulo.objects.order_by("articulo", "sit_rev"))
-    for cuadro in cuadros:
-        for renglon in cuadro["filas"]:
-            renglon.articulos = articulos_para_renglon(renglon, articulos)
+    renglones = [renglon for cuadro in cuadros for renglon in cuadro["filas"]]
+    superados = topes_superados(renglones, anio, mes)
+    sobre_el_tope = {}
+    for renglon in renglones:
+        renglon.articulos = articulos_para_renglon(renglon, articulos)
+        # RN-08: solo avisa (la falta ya ocurrió). Con resolución de excepción
+        # el exceso está autorizado.
+        clave = (renglon.designacion.persona_id, renglon.articulo_id)
+        autorizado = renglon.licencia and (renglon.licencia.resolucion_excepcion or "").strip()
+        renglon.tope_superado = None if autorizado else superados.get(clave)
+        if renglon.tope_superado:
+            sobre_el_tope[clave] = {
+                "docente": renglon.designacion.persona,
+                "articulo": renglon.articulo,
+                **renglon.tope_superado,
+            }
 
     anio_anterior, mes_anterior = mes_vecino(anio, mes, -1)
     anio_siguiente, mes_siguiente = mes_vecino(anio, mes, 1)
     hay_renglones = any(cuadro["filas"] for cuadro in cuadros)
+    por_emitir = previsualizar_disposiciones_planilla(anio, mes)
+    for _, bloque in por_emitir:
+        bloque["tipo"] = _tipo_de_bloque(bloque)
 
     return render(request, "licencias/planilla_mensual.html", {
         "anio": anio,
@@ -462,7 +565,9 @@ def planilla_mensual(request, anio: int, mes: int):
         "nombre_mes": dict(MESES)[mes],
         "cuadros": cuadros,
         "hay_renglones": hay_renglones,
-        "por_emitir": previsualizar_disposiciones_planilla(anio, mes),
+        "sobre_el_tope": list(sobre_el_tope.values()),
+        "por_emitir": por_emitir,
+        "emision": _resumen_de_emision(por_emitir, renglones),
         "emitidas": disposiciones_emitidas_del_mes(anio, mes),
         "sin_formulario": faltas_sin_formulario(anio, mes),
         "sin_fin": licencias_sin_fin_del_mes(anio, mes),
@@ -470,6 +575,36 @@ def planilla_mensual(request, anio: int, mes: int):
         "mes_anterior": {"anio": anio_anterior, "mes": mes_anterior},
         "mes_siguiente": {"anio": anio_siguiente, "mes": mes_siguiente},
     })
+
+
+def _tipo_de_bloque(bloque):
+    """«licencia», «permiso» o «inasistencia», para explicar qué se numera."""
+    if not bloque["renglones"]:
+        return "licencia"  # licencia sin fecha de fin, todavía sin días marcados
+    return {"P": "permiso", "I": "inasistencia"}.get(
+        bloque["renglones"][0].marca, "licencia"
+    )
+
+
+def _resumen_de_emision(por_emitir, renglones):
+    """Lo que va a pasar al emitir, para mostrarlo antes de confirmar."""
+    if not por_emitir:
+        return None
+    tipos = Counter(bloque["tipo"] for _, bloque in por_emitir)
+    return {
+        "cantidad": len(por_emitir),
+        "primero": por_emitir[0][0],
+        "ultimo": por_emitir[-1][0],
+        "licencias": tipos["licencia"],
+        "permisos": tipos["permiso"],
+        "inasistencias": tipos["inasistencia"],
+        "sin_articulo": sum(
+            1 for _, bloque in por_emitir for r in bloque["renglones"] if r.articulo_id is None
+        ),
+        "injustificadas": len({
+            r.clave_de_bloque for r in renglones if r.injustificada
+        }),
+    }
 
 
 def _registrar_en_bitacora(usuario, motivo, datos):
@@ -481,7 +616,7 @@ def _registrar_en_bitacora(usuario, motivo, datos):
 
 ENCABEZADO_PLANILLA = [
     "Cuadro", "N° disposición", "Año disp.", "Resolución", "Oficina", "Año",
-    "DNI", "Apellido y nombre", "Materia / cargo", "Sit. de revista", "Marca",
+    "DNI", "Apellido y nombre", "Materia / cargo", "Carrera", "Sit. de revista", "Marca",
     "Artículo", "Cód. licencia", "Desde", "Hasta", "Días", "Horas",
 ]
 
@@ -509,10 +644,6 @@ def planilla_mensual_csv(request, anio: int, mes: int):
     for cuadro in cuadros_del_mes(anio, mes):
         for r in cuadro["filas"]:
             designacion = r.designacion
-            materia = (
-                designacion.espacio_curricular.nombre
-                if designacion.espacio_curricular else designacion.cargo.descripcion
-            )
             escritor.writerow([
                 cuadro["planilla"],
                 r.disp_numero,
@@ -522,7 +653,8 @@ def planilla_mensual_csv(request, anio: int, mes: int):
                 r.anio_planilla,
                 _texto_seguro(designacion.persona.dni),
                 _texto_seguro(designacion.persona.apellido_nombre),
-                _texto_seguro(materia),
+                _texto_seguro(designacion.nombre_materia),
+                _texto_seguro(designacion.carrera.nombre if designacion.carrera else ""),
                 designacion.situacion_revista,
                 r.marca,
                 _texto_seguro(r.articulo.articulo if r.articulo else ""),
@@ -721,7 +853,7 @@ def detalle_licencia(request, licencia_id):
     """
     licencia = get_object_or_404(
         LicenciaOtorgada.objects.select_related(
-            "designacion__persona", "articulo"
+            "designacion__persona", "articulo", "creado_por"
         ),
         pk=licencia_id,
     )
@@ -783,15 +915,13 @@ def detalle_licencia(request, licencia_id):
             return redirect(volver)
         return redirect("licencias:detalle_licencia", licencia_id=licencia.pk)
 
-    from .licencia_docente import _materia
-
     partes = []
     for parte in grupo:
         dias = parte.asistencias_relacionadas.order_by("fecha")
         partes.append(
             {
                 "licencia": parte,
-                "materia": _materia(parte.designacion),
+                "materia": parte.designacion.materia_y_carrera,
                 "situacion": parte.sit_rev,
                 "dias": [registro.fecha for registro in dias],
                 "horas": sum((registro.horas_inasistidas for registro in dias), 0),
@@ -857,4 +987,131 @@ def pendientes_licencias(request):
         "filtro_estado": estado,
         "filtro_docente": request.GET.get("docente", ""),
         "volver": request.get_full_path(),
+    })
+
+
+# ───────────── Topes de licencia (RN-08) ─────────────
+
+TOPES_POR_PAGINA = 50
+TOPE_MAXIMO = 366
+
+
+@login_required
+@permission_required("licencias.view_licenciaotorgada", raise_exception=True)
+def topes_docentes(request):
+    """Cuántos días usó y le quedan a cada docente en cada artículo con tope."""
+    ciclo_actual = ciclo_de(fecha_de_hoy())
+    datos = request.GET.copy()
+    datos.setdefault("ciclo", ciclo_actual)
+    form = FiltroTopesForm(datos)
+    filas = []
+    ciclo = ciclo_actual
+    if form.is_valid():
+        ciclo = form.cleaned_data["ciclo"]
+        filas = topes_por_docente(
+            ciclo,
+            docente=form.cleaned_data["docente"].strip(),
+            articulo=form.cleaned_data["articulo"],
+            estado=form.cleaned_data["estado"],
+        )
+    parametros = request.GET.copy()
+    parametros.pop("page", None)
+    return render(request, "licencias/topes_docentes.html", {
+        "form": form,
+        "ciclo": ciclo,
+        "pagina": Paginator(filas, TOPES_POR_PAGINA).get_page(request.GET.get("page")),
+        "querystring": parametros.urlencode(),
+        "busca_docente": bool(form.is_valid() and form.cleaned_data["docente"].strip()),
+    })
+
+
+def _guardar_topes(datos):
+    """
+    Guarda los topes enviados ({id: {"tope": texto, "computo": valor}}) y
+    devuelve cuántos artículos cambiaron. Todo o nada.
+    """
+    computos = dict(COMPUTO_CHOICES)
+    cambiados = []
+    for articulo in LicenciaArticulo.objects.filter(pk__in=datos).order_by("pk"):
+        enviado = datos[articulo.pk]
+        texto = (enviado.get("tope") or "").strip()
+        if texto and not (texto.isdecimal() and 1 <= int(texto) <= TOPE_MAXIMO):
+            raise ValidationError(
+                f"El tope de {articulo.articulo} ({articulo.cod_licencia}) tiene que ser "
+                f"un número de 1 a {TOPE_MAXIMO}, o quedar vacío si no tiene tope."
+            )
+        tope = int(texto) if texto else None
+        computo = enviado.get("computo") or articulo.tope_computo
+        if computo not in computos:
+            raise ValidationError("Elegí si los días del tope son hábiles o corridos.")
+        if (tope, computo) == (articulo.tope_dias_anual, articulo.tope_computo):
+            continue
+        articulo.tope_dias_anual = tope
+        articulo.tope_computo = computo
+        articulo.tope_editado = True
+        cambiados.append(articulo)
+    with transaction.atomic():
+        for articulo in cambiados:
+            # save() y no update(): el cambio queda en la bitácora (RF-20).
+            articulo.save(update_fields=["tope_dias_anual", "tope_computo", "tope_editado"])
+    return len(cambiados)
+
+
+@login_required
+@permission_required("licencias.view_licenciaotorgada", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def topes_articulos(request):
+    """Tope anual de cada artículo del nomenclador: verlo y cambiarlo."""
+    if request.method == "POST":
+        if not request.user.has_perm("licencias.change_licenciaarticulo"):
+            raise PermissionDenied
+        datos = {}
+        for clave, valor in request.POST.items():
+            campo, _, pk = clave.rpartition("-")
+            # Un id más largo que esto no entra en la clave de la base.
+            if campo in ("tope", "computo") and pk.isdecimal() and len(pk) < 19:
+                datos.setdefault(int(pk), {})[campo] = valor
+        try:
+            cantidad = _guardar_topes(datos)
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            if cantidad:
+                messages.success(
+                    request,
+                    f"Se cambió el tope de {cantidad} artículo{'s' if cantidad != 1 else ''}.",
+                )
+            else:
+                messages.info(request, "No había cambios en los topes.")
+        destino = reverse("licencias:topes_articulos")
+        filtros = request.GET.urlencode()
+        return redirect(f"{destino}?{filtros}" if filtros else destino)
+
+    form = FiltroTopesArticulosForm(request.GET)
+    articulos = LicenciaArticulo.objects.all()
+    mostrar = FiltroTopesArticulosForm.CON_TOPE
+    if form.is_valid():
+        mostrar = form.cleaned_data["mostrar"] or mostrar
+        texto = form.cleaned_data["q"].strip()
+        if texto:
+            articulos = articulos.filter(
+                Q(cod_licencia__icontains=texto)
+                | Q(articulo__icontains=texto)
+                | Q(tipo_licencia__icontains=texto)
+            )
+        if form.cleaned_data["sit_rev"]:
+            articulos = articulos.filter(sit_rev=form.cleaned_data["sit_rev"])
+    if mostrar == FiltroTopesArticulosForm.CON_TOPE:
+        articulos = articulos.filter(tope_dias_anual__isnull=False)
+    elif mostrar == FiltroTopesArticulosForm.SIN_TOPE:
+        articulos = articulos.filter(tope_dias_anual__isnull=True)
+
+    from .nomenclador import _orden_codigo
+
+    return render(request, "licencias/topes_articulos.html", {
+        "form": form,
+        "articulos": sorted(articulos, key=lambda a: (_orden_codigo(a.cod_licencia), a.cod_licencia)),
+        "computos": COMPUTO_CHOICES,
+        "tope_maximo": TOPE_MAXIMO,
+        "puede_editar": request.user.has_perm("licencias.change_licenciaarticulo"),
     })

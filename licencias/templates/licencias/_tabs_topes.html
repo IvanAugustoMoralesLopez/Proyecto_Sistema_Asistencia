@@ -1,0 +1,12 @@
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+        <a class="nav-link {% if tab_topes == 'docentes' %}active{% endif %}" href="{% url 'licencias:topes' %}">
+            <i class="bi bi-person-lines-fill"></i> Por docente
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if tab_topes == 'articulos' %}active{% endif %}" href="{% url 'licencias:topes_articulos' %}">
+            <i class="bi bi-journal-text"></i> Por artículo
+        </a>
+    </li>
+</ul>

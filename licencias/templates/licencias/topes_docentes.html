@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Topes de licencia{% endblock %}
+{% block seccion %}informe-licencias{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <p class="ruta mb-1">Licencias / Topes de licencia</p>
+    <h1 class="h3 mb-1">Topes de licencia</h1>
+    <p class="text-secondary mb-0">
+        Cuántos días usó y cuántos le quedan a cada docente en los artículos con tope anual.
+    </p>
+</div>
+
+{% include "licencias/_tabs_topes.html" with tab_topes="docentes" %}
+
+<form method="get" class="card card-body mb-3">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label" for="{{ form.docente.id_for_label }}">{{ form.docente.label }}</label>
+            {{ form.docente }}
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="{{ form.articulo.id_for_label }}">{{ form.articulo.label }}</label>
+            {{ form.articulo }}
+            {% for error in form.articulo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="{{ form.estado.id_for_label }}">{{ form.estado.label }}</label>
+            {{ form.estado }}
+            {% for error in form.estado.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="{{ form.ciclo.id_for_label }}">{{ form.ciclo.label }}</label>
+            {{ form.ciclo }}
+            {% for error in form.ciclo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Buscar</button>
+            <a class="btn btn-outline-secondary" href="{% url 'licencias:topes' %}">Limpiar</a>
+        </div>
+    </div>
+</form>
+
+<p class="text-muted small">
+    Cuentan las licencias otorgadas y también las inasistencias, los permisos y las licencias imputados
+    en la planilla mensual. Cada código tiene su propio tope, en días hábiles o corridos según el artículo.
+    {% if not busca_docente %}Se listan quienes usaron algún día; buscá un docente para ver también los topes que todavía no usó.{% endif %}
+</p>
+
+<div class="table-responsive">
+    <table class="table table-striped align-middle" id="tabla-topes">
+        <thead class="table-dark">
+            <tr>
+                <th>Docente</th>
+                <th>Artículo</th>
+                <th>Motivo</th>
+                <th>Sit. revista</th>
+                <th class="text-end">Usados</th>
+                <th class="text-end">Tope</th>
+                <th class="text-end">Le quedan</th>
+                <th style="min-width: 9rem;">Uso</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in pagina %}
+                <tr>
+                    <td>{{ f.persona.apellido_nombre }}<div class="small text-secondary">DNI {{ f.persona.dni }}</div></td>
+                    <td class="text-nowrap">{{ f.articulo.articulo }}<div class="small text-secondary">{{ f.articulo.cod_licencia }}</div></td>
+                    <td>{{ f.articulo.tipo_licencia }}<div class="small text-secondary">{{ f.articulo.goce_haberes }}</div></td>
+                    <td>{{ f.articulo.sit_rev }}</td>
+                    <td class="text-end">{{ f.usados }}</td>
+                    <td class="text-end text-nowrap">{{ f.tope }} <span class="small text-secondary">{{ f.computo }}</span></td>
+                    <td class="text-end fw-semibold">
+                        {{ f.quedan }}
+                        {% if f.exceso %}<div class="small text-danger">{{ f.exceso }} de más</div>{% endif %}
+                    </td>
+                    <td>
+                        <div class="progress" role="progressbar" aria-label="{{ f.usados }} de {{ f.tope }} días usados" aria-valuenow="{{ f.usados }}" aria-valuemin="0" aria-valuemax="{{ f.tope }}">
+                            <div class="progress-bar {% if f.estado == 'superado' or f.estado == 'agotado' %}bg-danger{% elif f.estado == 'proximo' %}bg-warning{% endif %}"
+                                 style="width: {% if f.porcentaje > 100 %}100{% else %}{{ f.porcentaje }}{% endif %}%"></div>
+                        </div>
+                        <div class="small text-secondary">{{ f.porcentaje }} %</div>
+                    </td>
+                    <td>
+                        {% if f.estado == "superado" %}<span class="badge text-bg-danger">Superado</span>
+                        {% elif f.estado == "agotado" %}<span class="badge text-bg-danger">Agotado</span>
+                        {% elif f.estado == "proximo" %}<span class="badge text-bg-warning">Próximo al tope</span>
+                        {% else %}<span class="badge text-bg-success">Normal</span>{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No hay días usados con estos criterios en el ciclo {{ ciclo }}.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include "asistencias/includes/paginacion.html" with etiqueta="Paginación de topes" %}
+{% endblock %}

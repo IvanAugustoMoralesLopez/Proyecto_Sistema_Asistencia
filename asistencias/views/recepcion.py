@@ -31,6 +31,7 @@ def recepcion_formularios(request):
             "designacion__persona",
             "designacion__cargo",
             "designacion__espacio_curricular",
+            "designacion__carrera",
             "marca",
             "recepcionado_por",
         )

@@ -12,7 +12,13 @@ from django.dispatch import receiver
 
 from asistencias.models import EventoAsistencia
 from licencias.models import LicenciaArticulo, LicenciaOtorgada
-from personal.models import Cargo, Carrera, EspacioCurricular, TipoInstrumentoLegal
+from personal.models import (
+    Cargo,
+    Carrera,
+    EspacioCurricular,
+    Persona,
+    TipoInstrumentoLegal,
+)
 
 from .auditoria import AccionesReportes, a_json, foto_en_base
 from .roles import crear_grupos
@@ -54,10 +60,10 @@ def impedir_borrado_de_eventos(sender, instance, **kwargs):
     raise BitacoraInalterable("Los eventos de la bitácora no se pueden borrar.")
 
 
-# ───────────── Auditoría de licencias y catálogos (RF-20) ─────────────
+# ───────────── Auditoría de licencias, legajos y catálogos (RF-20) ─────────────
 #
-# Cada alta, modificación y baja de una licencia otorgada o de un catálogo
-# deja un evento en la bitácora única (EventoAsistencia) con el usuario de la
+# Cada alta, modificación y baja de una licencia otorgada, un legajo o un
+# catálogo deja un evento en la bitácora única (EventoAsistencia) con el usuario de la
 # petición, ya venga de una vista o del admin. El evento se crea dentro de la
 # misma transacción que el cambio: si el cambio se revierte, el evento también.
 
@@ -70,15 +76,21 @@ _AUDITADOS = {
     Carrera: (Accion.CATALOGO_ALTA, Accion.CATALOGO_EDITAR, Accion.CATALOGO_BAJA),
     EspacioCurricular: (Accion.CATALOGO_ALTA, Accion.CATALOGO_EDITAR, Accion.CATALOGO_BAJA),
     TipoInstrumentoLegal: (Accion.CATALOGO_ALTA, Accion.CATALOGO_EDITAR, Accion.CATALOGO_BAJA),
+    Persona: (Accion.LEGAJO_ALTA, Accion.LEGAJO_EDITAR, Accion.LEGAJO_BAJA),
 }
 
 
 def _campos_ignorados(modelo):
-    """Campos que cambian solos (auto_now) y no son una modificación real."""
+    """
+    Campos que se completan solos y no son una modificación real: las fechas
+    automáticas y quién creó el registro (el evento ya guarda el usuario).
+    """
     return {
         f.attname
         for f in modelo._meta.concrete_fields
-        if getattr(f, "auto_now", False) or getattr(f, "auto_now_add", False)
+        if getattr(f, "auto_now", False)
+        or getattr(f, "auto_now_add", False)
+        or f.name in ("creado_por", "creado_en")
     }
 
 
@@ -121,6 +133,8 @@ def _descripcion(instancia):
                 f"{persona.apellido_nombre} (DNI {persona.dni}) — "
                 f"{instancia.articulo.articulo}, desde {instancia.desde:%d/%m/%Y}"
             )
+        if isinstance(instancia, Persona):
+            return f"Legajo: {instancia.apellido_nombre} (DNI {instancia.dni})"
         return f"{instancia._meta.verbose_name}: {instancia}"
     except Exception:  # la descripción nunca debe impedir guardar el evento
         return f"{instancia._meta.verbose_name} #{instancia.pk}"

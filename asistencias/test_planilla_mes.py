@@ -1,5 +1,5 @@
 """
-Planilla mensual de asistencia (pestaña «Mes» de Asistencia del día): una
+Planilla mensual de asistencia (pestaña «Mes» de Asistencia diaria): una
 fila por docente, una columna por día, filtro por carrera y totales.
 """
 

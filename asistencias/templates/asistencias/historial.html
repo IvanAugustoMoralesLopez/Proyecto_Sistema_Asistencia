@@ -21,7 +21,7 @@
 
         <div class="encabezado-planilla__acciones">
             <a class="btn btn-filtro" href="{% url 'asistencia:registro_diario' %}{% if fecha_unica %}?fecha={{ fecha_unica|date:'Y-m-d' }}{% endif %}">
-                Asistencia del día
+                Asistencia diaria
             </a>
             {% if perms.asistencias.view_registroasistencia %}
                 <a class="btn btn-primario-suave"
@@ -114,6 +114,9 @@
                             DNI {{ registro.designacion.persona.dni }}
                             {% if registro.designacion.cargo %} · {{ registro.designacion.cargo.descripcion }}{% endif %}
                         </div>
+                        {% if registro.designacion.espacio_curricular %}
+                            <div class="asis-apoyo">{{ registro.designacion.materia_y_carrera }}</div>
+                        {% endif %}
                     </td>
 
                     <td data-rotulo="¿Asistió?">

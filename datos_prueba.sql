@@ -837,6 +837,10 @@ SET @a_3_12_1 = (SELECT `id` FROM `licencia_articulo` WHERE `cod_licencia` = '3-
 SET @a_3_12_2 = (SELECT `id` FROM `licencia_articulo` WHERE `cod_licencia` = '3-12-2');
 SET @a_3_12_3 = (SELECT `id` FROM `licencia_articulo` WHERE `cod_licencia` = '3-12-3');
 
+-- Topes en días corridos: los artículos que el nomenclador da claramente así.
+UPDATE `licencia_articulo` SET `tope_computo` = 'CORRIDOS'
+WHERE `plazo` LIKE '%días corridos%' AND `plazo` NOT LIKE '%corridos o no%' AND `tope_editado` = 0;
+
 -- ───────────── asistencia_dia_no_laborable (22) ─────────────
 INSERT INTO `asistencia_dia_no_laborable` (`id`, `fecha`, `tipo`, `descripcion`) VALUES
 (2, '2026-01-01', 'FERIADO', 'Año Nuevo'),

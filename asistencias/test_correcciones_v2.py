@@ -431,7 +431,7 @@ class ExportacionHistorialSinFormulasTests(BaseAsistenciaTests):
 
         filas = list(csv.reader(respuesta.content.decode("utf-8-sig").splitlines(), delimiter=";"))
         self.assertEqual(filas[1][2], "'=1+1, MALICIOSO")
-        self.assertEqual(filas[1][9], "'@SUMA(A1)")
+        self.assertEqual(filas[1][10], "'@SUMA(A1)")
 
 
 class ExportacionMesSinFormulasTests(PlanillaMesBase):

@@ -3,7 +3,9 @@ from django.db.models import Q
 from django import forms
 from personal.models import Designacion, TipoInstrumentoLegal
 from .models import LicenciaArticulo, LicenciaOtorgada, ResolucionAdjunta
+from .nomenclador import CAMPOS_DEL_TOPE
 from .services import articulos_para_asistente
+from .topes import ESTADOS, articulos_con_tope
 from django.utils.dateparse import parse_date
 
 
@@ -21,8 +23,8 @@ class LicenciaArticuloForm(forms.ModelForm):
             "autoridad",
             "plazo",
             "tope_dias_anual",
+            "tope_computo",
         ]
-
         widgets = {
             "cod_licencia": forms.TextInput(attrs={
                 "class": "form-control",
@@ -47,6 +49,7 @@ class LicenciaArticuloForm(forms.ModelForm):
                 "min": 1,
                 "placeholder": "Dejar vacío si no tiene tope numérico",
             }),
+            "tope_computo": forms.Select(attrs={"class": "form-select"}),
         }
 
         labels = {
@@ -60,7 +63,25 @@ class LicenciaArticuloForm(forms.ModelForm):
             "autoridad": "Autoridad competente",
             "plazo": "Plazo o condición",
             "tope_dias_anual": "Tope de días por año",
+            "tope_computo": "Días del tope",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Si no se envía, se conserva lo que ya tenía el artículo.
+        self.fields["tope_computo"].required = False
+
+    def clean_tope_computo(self):
+        return self.cleaned_data.get("tope_computo") or self.instance.tope_computo
+
+    def save(self, commit=True):
+        # Un tope cambiado a mano no lo pisa `cargar_nomenclador`.
+        if any(
+            self.cleaned_data.get(campo) != self.initial.get(campo)
+            for campo in CAMPOS_DEL_TOPE
+        ):
+            self.instance.tope_editado = True
+        return super().save(commit=commit)
 
 class SelectDesignacion(forms.Select):
     """RF-15: cada opción lleva la situación de revista de su designación."""
@@ -244,19 +265,96 @@ class FiltroLicenciasForm(forms.Form):
     articulo = forms.ModelChoiceField(
         queryset=LicenciaArticulo.objects.all(), required=False,
     )
+    nro_formulario = forms.CharField(required=False, max_length=30)
     fecha_desde = forms.DateField(required=False)
     fecha_hasta = forms.DateField(required=False) 
 
+class FiltroTopesForm(forms.Form):
+    """Licencias › Topes, por docente."""
+
+    docente = forms.CharField(
+        label="Docente",
+        required=False,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Apellido, nombre o DNI",
+        }),
+    )
+    articulo = forms.ModelChoiceField(
+        label="Artículo",
+        queryset=LicenciaArticulo.objects.none(),
+        required=False,
+        empty_label="Todos los que tienen tope",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    estado = forms.ChoiceField(
+        label="Estado",
+        required=False,
+        choices=[("", "Todos"), *ESTADOS],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    ciclo = forms.IntegerField(
+        label="Ciclo",
+        min_value=2000,
+        max_value=2100,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["articulo"].queryset = articulos_con_tope().order_by("articulo", "cod_licencia")
+        self.fields["articulo"].label_from_instance = (
+            lambda a: f"{a.articulo} · {a.tipo_licencia} ({a.sit_rev}) · {a.cod_licencia}"
+        )
+
+
+class FiltroTopesArticulosForm(forms.Form):
+    """Licencias › Topes, por artículo."""
+
+    CON_TOPE, SIN_TOPE, TODOS = "con", "sin", "todos"
+
+    q = forms.CharField(
+        label="Buscar",
+        required=False,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Código, artículo o motivo",
+        }),
+    )
+    sit_rev = forms.ChoiceField(
+        label="Situación de revista",
+        required=False,
+        choices=[("", "Todas"), *LicenciaArticulo.SIT_REV_CHOICES],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    mostrar = forms.ChoiceField(
+        label="Mostrar",
+        required=False,
+        choices=[
+            (CON_TOPE, "Con tope"),
+            (SIN_TOPE, "Sin tope"),
+            (TODOS, "Todos"),
+        ],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+
 class ResolucionAdjuntaForm(forms.ModelForm):
-    """RF-16: formulario para adjuntar una resolución (PDF) a una licencia."""
+    """RF-16: adjuntar a una licencia el DL-01 firmado o una resolución (PDF)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            self.initial["tipo"] = ResolucionAdjunta.Tipo.DL01
 
     class Meta:
         model = ResolucionAdjunta
-        fields = ["descripcion", "archivo"]
+        fields = ["tipo", "descripcion", "archivo"]
         widgets = {
+            "tipo": forms.Select(attrs={"class": "form-select"}),
             "descripcion": forms.TextInput(attrs={
                 "class": "form-control",
-                "placeholder": "Ej.: Resolución ministerial N° 123/2026",
+                "placeholder": "Ej.: DL-01 firmado, o Resolución ministerial N° 123/2026",
             }),
             "archivo": forms.ClearableFileInput(attrs={
                 "class": "form-control",
@@ -264,6 +362,7 @@ class ResolucionAdjuntaForm(forms.ModelForm):
             }),
         }
         labels = {
+            "tipo": "Tipo de documento",
             "descripcion": "Descripción",
             "archivo": "Archivo PDF (máximo 5 MB)",
         }

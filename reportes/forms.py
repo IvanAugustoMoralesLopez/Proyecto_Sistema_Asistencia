@@ -17,6 +17,13 @@ from .roles import ROLES
 User = get_user_model()
 
 
+MESES = [
+    (1, "Enero"), (2, "Febrero"), (3, "Marzo"), (4, "Abril"),
+    (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
+    (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
+]
+
+
 class ParametroSistemaForm(forms.ModelForm):
     class Meta:
         model = ParametroSistema
@@ -25,6 +32,7 @@ class ParametroSistemaForm(forms.ModelForm):
             "nombre_oficina",
             "ciclo_lectivo",
             "limite_inasistencias_anual",
+            "mes_inicio_ciclo",
         ]
         widgets = {
             "codigo_oficina": forms.TextInput(attrs={"class": "form-control"}),
@@ -33,12 +41,20 @@ class ParametroSistemaForm(forms.ModelForm):
             "limite_inasistencias_anual": forms.NumberInput(
                 attrs={"class": "form-control", "min": 1, "max": 365}
             ),
+            "mes_inicio_ciclo": forms.Select(
+                choices=MESES, attrs={"class": "form-select"}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Si no se envía, se conserva el límite que ya estaba configurado.
         self.fields["limite_inasistencias_anual"].required = False
+        self.fields["mes_inicio_ciclo"].required = False
+
+    def clean_mes_inicio_ciclo(self):
+        valor = self.cleaned_data.get("mes_inicio_ciclo")
+        return self.instance.mes_inicio_ciclo if valor is None else valor
 
     def clean_limite_inasistencias_anual(self):
         valor = self.cleaned_data.get("limite_inasistencias_anual")

@@ -432,6 +432,8 @@ def historial(request):
         RegistroAsistencia.objects.select_related(
             "designacion__persona",
             "designacion__cargo",
+            "designacion__espacio_curricular",
+            "designacion__carrera",
             "marca",
             "actualizado_por",
         )
@@ -440,7 +442,7 @@ def historial(request):
     )
 
     # Si se mira un solo día (por ejemplo, al venir desde «Revisar este día»),
-    # el botón «Asistencia del día» vuelve a ese día y no a hoy.
+    # el botón «Asistencia diaria» vuelve a ese día y no a hoy.
     fecha_unica = None
     filtro_con_error = form.is_bound and not form.is_valid()
 
@@ -580,6 +582,7 @@ def exportar_csv(request):
             "designacion__persona",
             "designacion__cargo",
             "designacion__espacio_curricular",
+            "designacion__carrera",
             "marca",
             "actualizado_por",
         )
@@ -609,6 +612,7 @@ def exportar_csv(request):
         "Docente",
         "Cargo",
         "Espacio curricular",
+        "Carrera",
         "Marca",
         "Horas",
         "Estado",
@@ -633,6 +637,7 @@ def exportar_csv(request):
                 if r.designacion.espacio_curricular
                 else ""
             ),
+            celda_csv(r.designacion.carrera.nombre if r.designacion.carrera else ""),
             r.marca.codigo,
             r.horas_inasistidas,
             r.get_estado_registro_display(),

@@ -58,6 +58,9 @@ class AccionesReportes:
     CATALOGO_BAJA = "CATALOGO_BAJA"
     IMPORTACION = "IMPORTACION"
     PLANILLA_MENSUAL = "PLANILLA_MENSUAL"
+    LEGAJO_ALTA = "LEGAJO_ALTA"
+    LEGAJO_EDITAR = "LEGAJO_EDITAR"
+    LEGAJO_BAJA = "LEGAJO_BAJA"
 
     CHOICES = [
         (LICENCIA_ALTA, "Alta de licencia"),
@@ -68,6 +71,9 @@ class AccionesReportes:
         (CATALOGO_BAJA, "Baja en catálogo"),
         (IMPORTACION, "Importación CSV"),
         (PLANILLA_MENSUAL, "Planilla mensual"),
+        (LEGAJO_ALTA, "Alta de legajo"),
+        (LEGAJO_EDITAR, "Modificar legajo"),
+        (LEGAJO_BAJA, "Baja de legajo"),
     ]
 
 

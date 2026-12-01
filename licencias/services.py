@@ -1,23 +1,12 @@
-from datetime import date
-
-from django.db.models import Q
-
 from .clasificacion import (
     CategoriaSinPlanillaError,
     PLANILLA_IL01,
     PLANILLA_IL02,
     planilla_para_categoria,
 )
-from .dias import (
-    contar_dias_habiles,
-    fecha_de_hoy,
-    limites_del_ciclo,
-    listar_dias_habiles,
-    obtener_feriados,
-    rango_en_anio,
-    rango_en_ciclo,
-)
 from .models import LicenciaArticulo, LicenciaOtorgada
+from .topes import fechas_usadas
+
 
 def dias_usados_en_ciclo(
     dni: str,
@@ -27,51 +16,28 @@ def dias_usados_en_ciclo(
     excluir_grupo=None,
 ) -> int:
     """
-    Días hábiles consumidos por el docente en el ciclo lectivo `ciclo` para
-    el artículo dado (RN-08). El ciclo va del día 1 del mes que fija
-    ParametroSistema.mes_inicio_ciclo hasta el día anterior un año después.
+    Días consumidos por el docente en el ciclo `ciclo` para el artículo dado
+    (RN-08). La cuenta es la de `licencias.topes`.
 
     `articulo`: un LicenciaArticulo (cuenta ese código del nomenclador) o el
     número de artículo como texto (cuenta todos los códigos con ese número).
-
-    `excluir_id`: id de una licencia que NO debe contarse. Se usa al editar,
-    para que la licencia no se cuente contra sí misma. `excluir_grupo`: el
-    pedido que se está cargando o editando, que tampoco se cuenta.
-
-    Se cuentan DÍAS DEL DOCENTE, no licencias: una licencia por docente se
-    guarda como una LicenciaOtorgada por materia, y el mismo día en dos
-    materias es un solo día consumido.
+    `excluir_id` y `excluir_grupo`: la licencia o el pedido que se está
+    cargando o editando, que no se cuenta contra sí mismo.
     """
-    primero, ultimo = limites_del_ciclo(ciclo)
-    licencias = LicenciaOtorgada.objects.filter(
-        designacion__persona__dni=dni,
-        desde__lte=ultimo,
-    ).filter(
-        Q(hasta__isnull=True) | Q(hasta__gte=primero)
-    )
     if isinstance(articulo, LicenciaArticulo):
-        licencias = licencias.filter(articulo=articulo)
+        articulos = [articulo.pk]
     else:
-        licencias = licencias.filter(articulo__articulo=articulo)
-
-    if excluir_id is not None:
-        licencias = licencias.exclude(pk=excluir_id)
-    if excluir_grupo is not None:
-        licencias = licencias.exclude(grupo=excluir_grupo)
-
-    # Una sola consulta de feriados para todo el ciclo.
-    feriados = obtener_feriados(primero, ultimo)
-    hoy = fecha_de_hoy()
-
-    dias = set()
-    for lic in licencias:
-        rango = rango_en_ciclo(lic.desde, lic.hasta, ciclo, hoy)
-        if rango is None:
-            continue
-        inicio, fin = rango
-        dias.update(listar_dias_habiles(inicio, fin, feriados))
-
-    return len(dias)
+        articulos = list(
+            LicenciaArticulo.objects.filter(articulo=articulo).values_list("pk", flat=True)
+        )
+    usadas = fechas_usadas(
+        ciclo,
+        dnis=[dni],
+        articulos=articulos,
+        excluir_id=excluir_id,
+        excluir_grupo=excluir_grupo,
+    )
+    return len(set().union(*usadas.values()))
 
 
 # Nombre anterior: el «año» del tope ahora es el ciclo lectivo.
@@ -126,6 +92,7 @@ def articulos_para_asistente(situacion: str = None) -> list:
             'planilla': planilla,
             'planilla_titulo': TITULOS_PLANILLA.get(planilla, TITULO_SIN_PLANILLA),
             'tope_dias_anual': articulo.tope_dias_anual,
+            'tope_computo': articulo.get_tope_computo_display().lower(),
             'goce_haberes': articulo.goce_haberes,
             'plazo': articulo.plazo,
             'autoridad': articulo.autoridad,

@@ -34,6 +34,7 @@
             {% if licencia.disp_numero %}
                 <div class="fs-5 fw-semibold">N° {{ licencia.disp_numero }}/{{ licencia.disp_anio }} · Oficina {{ licencia.disp_oficina }}</div>
                 <a class="small" href="{% url 'licencias:planilla_mensual' licencia.desde.year licencia.desde.month %}#disposiciones-del-mes">Ver en las disposiciones del mes</a>
+                <div class="mt-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'licencias:dl01_licencia' licencia.pk %}"><i class="bi bi-printer"></i> Imprimir DL-01</a></div>
             {% else %}
                 <div class="fs-6"><span class="badge text-bg-warning">Pendiente de numerar</span></div>
                 <div class="small text-secondary">Se asigna al emitir las disposiciones de la
@@ -54,7 +55,7 @@
 <div class="card shadow-sm border-0 mb-3"><div class="card-body">
     <div class="d-flex justify-content-between flex-wrap gap-2">
         <h2 class="h6 mb-2">Tope anual del artículo {{ licencia.articulo.articulo }}</h2>
-        <span>Usó <strong>{{ tope.usados }} de {{ tope.tope }} días</strong> en {{ tope.anio }} · le quedan <strong>{{ tope.quedan }}</strong></span>
+        <span>Usó <strong>{{ tope.usados }} de {{ tope.tope }} días {{ tope.computo }}</strong> en {{ tope.anio }} · le quedan <strong>{{ tope.quedan }}</strong></span>
     </div>
     <div class="progress" role="progressbar" aria-label="{{ tope.usados }} de {{ tope.tope }} días usados" aria-valuenow="{{ tope.usados }}" aria-valuemin="0" aria-valuemax="{{ tope.tope }}">
         <div class="progress-bar" style="width: {% widthratio tope.usados tope.tope 100 %}%"></div>
@@ -123,17 +124,19 @@
 
 <div class="card shadow-sm border-0 mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h2 class="h6 mb-0">Resoluciones</h2>
+        <h2 class="h6 mb-0">Formulario DL-01 y resoluciones</h2>
         {% if perms.licencias.change_licenciaotorgada %}<a class="btn btn-sm btn-outline-primary" href="{% url 'licencias:resoluciones_licencia' licencia.pk %}">Adjuntar PDF</a>{% endif %}
     </div>
     <div class="card-body">
         {% for resolucion in resoluciones %}
-            <div><a href="{% url 'licencias:descargar_resolucion' resolucion.pk %}">{{ resolucion.descripcion|default:"Resolución" }}</a></div>
+            <div><span class="badge text-bg-light border">{{ resolucion.get_tipo_display }}</span> <a href="{% url 'licencias:descargar_resolucion' resolucion.pk %}">{{ resolucion.descripcion|default:"Documento" }}</a></div>
         {% empty %}
-            <p class="text-secondary mb-0">Todavía no hay resoluciones adjuntas.</p>
+            <p class="text-secondary mb-0">Todavía no hay documentos adjuntos.</p>
         {% endfor %}
     </div>
 </div>
+
+{% include "includes/cargado_por.html" with objeto=licencia %}
 {% endblock %}
 
 {% block extra_js %}

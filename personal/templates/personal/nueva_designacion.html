@@ -137,6 +137,9 @@
             </div>
             <div id="wizardAlerta" class="mt-3" aria-live="polite"></div>
         </form>
+        {% if designacion %}
+            {% include "includes/cargado_por.html" with objeto=designacion %}
+        {% endif %}
     </div>
 </div>
 {{ form.carreras_por_materia|json_script:"carreras-por-materia" }}
