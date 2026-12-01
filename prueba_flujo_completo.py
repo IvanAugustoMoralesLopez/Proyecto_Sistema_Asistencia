@@ -397,7 +397,7 @@ def flujo(r):
         resp = anonimo.get(reverse("asistencia:registro_diario"))
         exigir(resp.status_code == 302 and "/accounts/login/" in resp["Location"], f"código {resp.status_code}")
         return f"→ {resp['Location']}"
-    r.paso("Sin sesión, Asistencia del día manda al login", sin_sesion)
+    r.paso("Sin sesión, Asistencia diaria manda al login", sin_sesion)
     r.paso("Pantalla de login", lambda: contiene(anonimo.get(reverse("login")), "Iniciar sesión"))
 
     def login_malo():
@@ -413,7 +413,7 @@ def flujo(r):
     r.paso("Login correcto con usuario Bedelía", login_bueno)
     r.paso("El menú muestra todas las secciones", lambda: contiene(
         anonimo.get(reverse("inicio_personal")), "Designaciones", "Nueva designación", "Catálogos",
-        "Cargar Asistencia", "Historial", "Recepción de formularios", "Cierres", "Calendario escolar",
+        "Asistencia diaria", "Cargar Asistencia", "Historial", "Recepción de formularios", "Cierres", "Calendario escolar",
         "Pendientes", "Nueva licencia", "Licencias otorgadas", "Planilla mensual", "Consultas", "Alertas",
         "Bitácora", "Usuarios y roles", "Parámetros"))
 
@@ -896,11 +896,11 @@ def flujo(r):
         return "renovado y liberado"
     r.paso("Renovar y liberar el lugar de carga", liberar_renovar)
 
-    # ───── 9. Asistencia del día, docente suelto, historial ─────
-    r.titulo("9. Asistencia del día, docente suelto, historial y validación")
+    # ───── 9. Asistencia diaria, docente suelto, historial ─────
+    r.titulo("9. Asistencia diaria, docente suelto, historial y validación")
     url_dia = reverse("asistencia:registro_diario")
     url_hist = reverse("asistencia:historial")
-    r.paso("Asistencia del día del lunes", lambda: contiene(r.abrir(url_dia, {"fecha": lunes.isoformat()}), "FLUJO, Bruno"))
+    r.paso("Asistencia diaria del lunes", lambda: contiene(r.abrir(url_dia, {"fecha": lunes.isoformat()}), "FLUJO, Bruno"))
 
     def ficha():
         d_leg = Designacion.objects.get(persona_id="99100002", espacio_curricular_id=materia["Legislación Laboral"])

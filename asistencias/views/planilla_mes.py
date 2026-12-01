@@ -1,5 +1,5 @@
 """
-Pestaña «Mes» de la pantalla Asistencia del día: la planilla mensual de
+Pestaña «Mes» de la pantalla Asistencia diaria: la planilla mensual de
 consulta, con filtro por carrera, exportación a CSV e impresión.
 """
 

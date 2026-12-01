@@ -27,6 +27,13 @@ class Command(BaseCommand):
             help="Muestra qué haría, sin guardar nada.",
         )
         parser.add_argument(
+            "--restablecer-topes", action="store_true",
+            help=(
+                "Vuelve al valor del nomenclador los topes que se cambiaron a "
+                "mano. Sin esta opción, esos topes no se tocan."
+            ),
+        )
+        parser.add_argument(
             "--reemplazar-inventados", action="store_true",
             help=(
                 "Además, pasa las licencias que usan los artículos de prueba "
@@ -39,7 +46,7 @@ class Command(BaseCommand):
             help="Aplica el reemplazo de --reemplazar-inventados.",
         )
 
-    def handle(self, *args, archivo, dry_run, reemplazar_inventados, confirmar, **options):
+    def handle(self, *args, archivo, dry_run, restablecer_topes, reemplazar_inventados, confirmar, **options):
         try:
             filas = leer_nomenclador(archivo)
         except FileNotFoundError:
@@ -47,7 +54,9 @@ class Command(BaseCommand):
         except ValidationError as error:
             raise CommandError("El nomenclador tiene errores:\n  " + "\n  ".join(error.messages))
 
-        resultado = cargar_nomenclador(filas, guardar=not dry_run)
+        resultado = cargar_nomenclador(
+            filas, guardar=not dry_run, restablecer_topes=restablecer_topes,
+        )
         prefijo = "[prueba] " if dry_run else ""
         self.stdout.write(
             f"{prefijo}Nomenclador: {len(resultado.creados)} nuevos, "
@@ -56,6 +65,13 @@ class Command(BaseCommand):
         )
         if resultado.actualizados:
             self.stdout.write("  Actualizados: " + ", ".join(resultado.actualizados))
+
+        if resultado.topes_respetados:
+            self.stdout.write(self.style.WARNING(
+                "  Topes cambiados a mano, no se tocaron: "
+                + ", ".join(resultado.topes_respetados)
+                + ". Para volverlos al valor oficial: --restablecer-topes."
+            ))
 
         if not reemplazar_inventados:
             if not dry_run:

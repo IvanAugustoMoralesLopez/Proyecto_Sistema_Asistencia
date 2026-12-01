@@ -475,6 +475,7 @@ def renglones_del_mes(anio, mes):
         .select_related(
             'designacion__persona', 'designacion__cargo',
             'designacion__espacio_curricular', 'designacion__carrera', 'articulo',
+            'licencia',
         )
         .order_by('designacion__persona__apellido_nombre', 'desde', 'designacion_id')
     )
@@ -581,6 +582,7 @@ def licencias_sin_fin_del_mes(anio, mes):
         .select_related(
             'designacion__persona',
             'designacion__espacio_curricular',
+            'designacion__carrera',
             'designacion__cargo',
             'articulo',
         )
@@ -591,11 +593,6 @@ def licencias_sin_fin_del_mes(anio, mes):
     for licencia in licencias:
         clave = licencia.grupo or licencia.pk
         designacion = licencia.designacion
-        materia = (
-            designacion.espacio_curricular.nombre
-            if designacion.espacio_curricular_id
-            else designacion.cargo.descripcion
-        )
         if clave not in pedidos:
             pedidos[clave] = {
                 'licencia': licencia,
@@ -604,7 +601,7 @@ def licencias_sin_fin_del_mes(anio, mes):
                 'desde': licencia.desde,
                 'materias': [],
             }
-        pedidos[clave]['materias'].append(materia)
+        pedidos[clave]['materias'].append(designacion.materia_y_carrera)
 
     resultado = list(pedidos.values())
     resultado.sort(key=lambda p: (_clave_alfabetica(p['docente'].apellido_nombre), p['desde']))

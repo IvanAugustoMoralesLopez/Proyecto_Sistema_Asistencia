@@ -19,6 +19,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from .clasificacion import PLANILLA_POR_CATEGORIA
+from .dias import COMPUTO_CORRIDOS, COMPUTO_HABILES
 from .models import LicenciaArticulo, LicenciaOtorgada, RenglonMensual
 
 RUTA_CSV = Path(__file__).resolve().parent / "data" / "nomenclador.csv"
@@ -33,6 +34,14 @@ COLUMNAS = (
     "codigo", "agrupacion", "motivo", "articulo", "sit_rev", "goce_haberes",
     "autoridad", "plazo", "tope_dias_anual", "clase", "categoria",
 )
+# Columna optativa: cómo se cuentan los días del tope (vacío = hábiles).
+COMPUTOS_CSV = {
+    "": COMPUTO_HABILES,
+    "Hábiles": COMPUTO_HABILES,
+    "Corridos": COMPUTO_CORRIDOS,
+}
+# Lo que se puede cambiar a mano en Licencias › Topes.
+CAMPOS_DEL_TOPE = ("tope_dias_anual", "tope_computo")
 
 # Artículos de prueba de la semilla → códigos del nomenclador, en orden de
 # preferencia. Un motivo (dos números) toma el artículo de la situación de
@@ -108,6 +117,9 @@ def leer_nomenclador(ruta=RUTA_CSV):
             tope = fila["tope_dias_anual"]
             if tope and not tope.isdigit():
                 problemas.append(f"tope «{tope}» no es un número")
+            computo = fila.get("tope_computo", "")
+            if computo not in COMPUTOS_CSV:
+                problemas.append(f"días del tope «{computo}» (Hábiles o Corridos)")
             valores = {
                 "cod_licencia": codigo,
                 "articulo": fila["articulo"],
@@ -130,6 +142,7 @@ def leer_nomenclador(ruta=RUTA_CSV):
                 "clase": fila["clase"],
                 "categoria_informe": fila["categoria"],
                 "tope_dias_anual": int(tope) if tope else None,
+                "tope_computo": COMPUTOS_CSV[computo],
             })
 
     if errores:
@@ -142,13 +155,18 @@ class ResultadoCarga:
     creados: list = field(default_factory=list)
     actualizados: list = field(default_factory=list)
     sin_cambios: list = field(default_factory=list)
+    # Topes cambiados a mano que no se tocaron.
+    topes_respetados: list = field(default_factory=list)
 
 
 @transaction.atomic
-def cargar_nomenclador(filas, guardar=True):
+def cargar_nomenclador(filas, guardar=True, restablecer_topes=False):
     """
     Crea o actualiza un artículo por código (`cod_licencia`). Se puede correr
     las veces que haga falta. Con guardar=False solo informa qué haría.
+
+    Un tope que se cambió a mano no se pisa, salvo con restablecer_topes=True,
+    que lo vuelve al valor del nomenclador.
     """
     resultado = ResultadoCarga()
     existentes = {a.cod_licencia: a for a in LicenciaArticulo.objects.all()}
@@ -162,6 +180,15 @@ def cargar_nomenclador(filas, guardar=True):
             continue
 
         cambios = {k: v for k, v in fila.items() if getattr(articulo, k) != v}
+        if articulo.tope_editado:
+            if restablecer_topes:
+                cambios["tope_editado"] = False
+            else:
+                del_tope = [campo for campo in CAMPOS_DEL_TOPE if campo in cambios]
+                for campo in del_tope:
+                    del cambios[campo]
+                if del_tope:
+                    resultado.topes_respetados.append(articulo.cod_licencia)
         if not cambios:
             resultado.sin_cambios.append(fila["cod_licencia"])
             continue

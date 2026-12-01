@@ -151,5 +151,5 @@ class EncabezadosPantallasTests(TestCase):
         respuesta = self.client.get(
             reverse('licencias:resoluciones_licencia', args=[self.licencia.pk]),
         )
-        self.assertContains(respuesta, 'Administración / Licencias / Resoluciones')
-        self.assertContains(respuesta, '<h1 class="h3 mb-1">Resoluciones de la licencia</h1>', html=True) 
+        self.assertContains(respuesta, 'Administración / Licencias / Formulario DL-01')
+        self.assertContains(respuesta, '<h1 class="h3 mb-1">Formulario DL-01 de la licencia</h1>', html=True) 

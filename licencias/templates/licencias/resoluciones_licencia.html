@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 
-{% block title %}Resoluciones de la licencia{% endblock %}
+{% block title %}Formulario DL-01 de la licencia{% endblock %}
 {% block seccion %}informe-licencias{% endblock %}
 
 {% block content %}
 <div class="mb-4">
-    <p class="ruta mb-1">Administración / Licencias / Resoluciones</p>
-    <h1 class="h3 mb-1">Resoluciones de la licencia</h1>
+    <p class="ruta mb-1">Administración / Licencias / Formulario DL-01</p>
+    <h1 class="h3 mb-1">Formulario DL-01 de la licencia</h1>
     <p class="text-secondary mb-0">
-        Resoluciones ministeriales o externas adjuntas a esta licencia.
+        El DL-01 firmado (disposición interna) y las resoluciones ministeriales o externas de esta licencia.
     </p>
 </div>
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-header bg-dark text-white">
-        <h2 class="h5 mb-0">Resoluciones adjuntas</h2>
+        <h2 class="h5 mb-0">Documentos adjuntos</h2>
     </div>
     <div class="card-body">
         <p class="mb-3">
@@ -28,16 +28,18 @@
                 <table class="table table-hover align-middle">
                     <thead>
                         <tr>
+                            <th>Tipo</th>
                             <th>Descripción</th>
-                            <th>Cargada el</th>
+                            <th>Cargado</th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for resolucion in resoluciones %}
                             <tr>
+                                <td>{{ resolucion.get_tipo_display }}</td>
                                 <td>{{ resolucion.descripcion }}</td>
-                                <td>{{ resolucion.subido_en|date:"d/m/Y H:i" }}</td>
+                                <td>{{ resolucion.subido_en|date:"d/m/Y H:i" }}{% if resolucion.creado_por %}<div class="small text-secondary">{{ resolucion.creado_por.get_full_name|default:resolucion.creado_por.get_username }}</div>{% endif %}</td>
                                 <td class="text-end">
                                     <a class="btn btn-outline-primary btn-sm"
                                        href="{% url 'licencias:descargar_resolucion' resolucion.pk %}">
@@ -50,26 +52,33 @@
                 </table>
             </div>
         {% else %}
-            <p class="text-muted">Esta licencia todavía no tiene resoluciones adjuntas.</p>
+            <p class="text-muted">Esta licencia todavía no tiene documentos adjuntos.</p>
         {% endif %}
     </div>
 </div>
 
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-header bg-dark text-white">
-        <h2 class="h5 mb-0">Adjuntar una resolución</h2>
+        <h2 class="h5 mb-0">Adjuntar un documento</h2>
     </div>
     <div class="card-body">
         <form method="post" enctype="multipart/form-data" class="row g-3">
             {% csrf_token %}
-            <div class="col-md-6">
+            <div class="col-md-3">
+                <label for="{{ form.tipo.id_for_label }}" class="form-label">{{ form.tipo.label }}</label>
+                {{ form.tipo }}
+                {% for error in form.tipo.errors %}
+                    <div class="text-danger small">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="col-md-5">
                 <label for="{{ form.descripcion.id_for_label }}" class="form-label">{{ form.descripcion.label }}</label>
                 {{ form.descripcion }}
                 {% for error in form.descripcion.errors %}
                     <div class="text-danger small">{{ error }}</div>
                 {% endfor %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.archivo.id_for_label }}" class="form-label">{{ form.archivo.label }}</label>
                 {{ form.archivo }}
                 {% for error in form.archivo.errors %}

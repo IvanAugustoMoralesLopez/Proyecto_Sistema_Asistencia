@@ -1,0 +1,11 @@
+{% comment %}
+Quién cargó un registro y cuándo (RF-20).
+Uso: {% include "includes/cargado_por.html" with objeto=persona %}
+Los registros anteriores a este dato no lo tienen: no se muestra nada.
+{% endcomment %}
+{% if objeto.creado_por or objeto.creado_en %}
+<p class="text-secondary small mb-0 mt-2">
+    <i class="bi bi-person-check" aria-hidden="true"></i>
+    Cargado{% if objeto.creado_por %} por {{ objeto.creado_por.get_full_name|default:objeto.creado_por.get_username }}{% endif %}{% if objeto.creado_en %} el {{ objeto.creado_en|date:"d/m/Y H:i" }}{% endif %}
+</p>
+{% endif %}

@@ -11,6 +11,7 @@ CAMPOS_AUDITADOS = (
     "nombre_oficina",
     "ciclo_lectivo",
     "limite_inasistencias_anual",
+    "mes_inicio_ciclo",
 )
 
 

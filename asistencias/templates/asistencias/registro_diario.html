@@ -1,6 +1,6 @@
 {% extends "asistencias/_base_asistencias.html" %}
 
-{% block title %}Asistencia del día{% endblock %}
+{% block title %}Asistencia diaria{% endblock %}
 
 {% block content %}
 {% include "asistencias/includes/pestanas_dia_mes.html" with pestana="dia" %}
@@ -8,7 +8,7 @@
 <div class="asis-cabecera">
     <div class="encabezado-planilla">
         <div>
-            <p class="ruta">Asistencia</p>
+            <p class="ruta">Asistencia › Asistencia diaria</p>
             <h1 class="encabezado-planilla__titulo">
                 {{ fecha_seleccionada|slice:"8:10" }}/{{ fecha_seleccionada|slice:"5:7" }}/{{ fecha_seleccionada|slice:":4" }}
                 {% if es_hoy %}<span class="badge text-bg-primary">hoy</span>{% endif %}
@@ -163,6 +163,7 @@
                         {{ registro.designacion.cargo.descripcion }}
                         {% if registro.designacion.espacio_curricular %}
                             <div class="asis-apoyo">{{ registro.designacion.espacio_curricular.nombre }}</div>
+                            {% if registro.designacion.carrera %}<div class="asis-apoyo">{{ registro.designacion.carrera.nombre }}</div>{% endif %}
                         {% endif %}
                     </td>
 

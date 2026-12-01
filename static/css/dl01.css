@@ -1,0 +1,139 @@
+/* Formulario DL-01: hoja A4 vertical, en pantalla y en papel. */
+
+.dl01-acciones {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    max-width: 210mm;
+    margin: 0 auto 1rem;
+}
+
+.dl01 {
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 12mm;
+    background: #fff;
+    color: #000;
+    border: 1px solid #ced4da;
+    font-size: 0.85rem;
+}
+
+.dl01__cabecera {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #000;
+    text-align: center;
+}
+
+.dl01__cabecera h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.dl01__cabecera p {
+    margin: 0;
+}
+
+.dl01 h2 {
+    margin: 1rem 0 0.4rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.dl01__fila {
+    display: grid;
+    border-top: 1px solid #000;
+    border-left: 1px solid #000;
+}
+
+.dl01__fila--2 { grid-template-columns: repeat(2, 1fr); }
+.dl01__fila--3 { grid-template-columns: repeat(3, 1fr); }
+.dl01__fila--4 { grid-template-columns: repeat(4, 1fr); }
+
+.dl01__fila > div {
+    min-height: 2.6rem;
+    padding: 0.2rem 0.4rem;
+    border-right: 1px solid #000;
+    border-bottom: 1px solid #000;
+    overflow-wrap: anywhere;
+}
+
+/* Las filas apiladas comparten el borde. */
+.dl01__fila + .dl01__fila {
+    border-top: 0;
+}
+
+.dl01__fila > .dl01__doble {
+    grid-column: span 2;
+}
+
+.dl01__fila span {
+    display: block;
+    color: #495057;
+    font-size: 0.7rem;
+}
+
+.dl01__bloque {
+    margin-bottom: 0.6rem;
+    break-inside: avoid;
+}
+
+.dl01__firmas {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin-top: 4.5rem;
+    text-align: center;
+    break-inside: avoid;
+}
+
+.dl01__firmas > div {
+    padding-top: 0.3rem;
+    border-top: 1px solid #000;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+
+    body {
+        min-height: 0;
+        background: #fff !important;
+    }
+
+    .topbar,
+    .sidebar,
+    .alert,
+    .dl01-acciones {
+        display: none !important;
+    }
+
+    .app-shell {
+        display: block;
+        min-height: 0;
+    }
+
+    .app-content {
+        padding: 0;
+    }
+
+    .dl01 {
+        max-width: none;
+        padding: 0;
+        border: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .dl01 {
+        padding: 4mm;
+    }
+
+    .dl01__fila--3,
+    .dl01__fila--4 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

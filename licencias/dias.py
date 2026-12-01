@@ -57,6 +57,22 @@ def listar_dias_habiles(desde: date, hasta: date, feriados=None) -> list:
     ]
 
 
+# Cómo se cuentan los días de un tope (LicenciaArticulo.tope_computo).
+COMPUTO_HABILES = "HABILES"
+COMPUTO_CORRIDOS = "CORRIDOS"
+COMPUTO_CHOICES = [
+    (COMPUTO_HABILES, "Hábiles"),
+    (COMPUTO_CORRIDOS, "Corridos"),
+]
+
+
+def listar_dias(desde: date, hasta: date, computo: str = COMPUTO_HABILES) -> list:
+    """Fechas de [desde, hasta]: todas si el cómputo es corrido, si no las hábiles."""
+    if computo != COMPUTO_CORRIDOS:
+        return listar_dias_habiles(desde, hasta)
+    return [desde + timedelta(days=n) for n in range((hasta - desde).days + 1)]
+
+
 def contar_dias_habiles(desde: date, hasta: date, feriados=None) -> int:
     return len(listar_dias_habiles(desde, hasta, feriados))
 

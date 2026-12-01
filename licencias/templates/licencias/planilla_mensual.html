@@ -128,7 +128,7 @@ Prorrogar.
                             <td class="text-nowrap">{{ falta.fecha|date:"d/m/Y" }}</td>
                             <td>
                                 {% for r in falta.renglones %}
-                                    <div>{% if r.designacion.espacio_curricular %}{{ r.designacion.espacio_curricular.nombre }}{% else %}{{ r.designacion.cargo.descripcion }}{% endif %} <span class="text-secondary small">· {{ r.horas|floatformat:"-2" }} hs</span></div>
+                                    <div>{{ r.designacion.materia_y_carrera }} <span class="text-secondary small">· {{ r.horas|floatformat:"-2" }} hs</span></div>
                                 {% endfor %}
                             </td>
                             <td>
@@ -152,6 +152,20 @@ Prorrogar.
             </table>
         </div>
     </div>
+</div>
+{% endif %}
+
+{% if sobre_el_tope %}
+{# RN-08: avisa pero deja guardar; la falta ya ocurrió. #}
+<div class="alert alert-danger" id="topes-superados" role="alert">
+    <strong>Superan el tope anual del artículo:</strong>
+    <ul class="mb-1">
+        {% for t in sobre_el_tope %}
+            <li>{{ t.docente.apellido_nombre }}: {{ t.articulo.articulo }} · {{ t.articulo.tipo_licencia }} ({{ t.articulo.cod_licencia }}), usó {{ t.usados }} de {{ t.tope }} días {{ t.computo }}.</li>
+        {% endfor %}
+    </ul>
+    Revisá si corresponde otro artículo.
+    <a class="alert-link" href="{% url 'licencias:topes' %}">Ver topes de licencia</a>
 </div>
 {% endif %}
 
@@ -236,6 +250,9 @@ Prorrogar.
                                             {% endfor %}
                                         </select>
                                     {% endif %}
+                                    {% if r.tope_superado %}
+                                        <span class="badge text-bg-danger mt-1">Supera el tope: {{ r.tope_superado.usados }} de {{ r.tope_superado.tope }}</span>
+                                    {% endif %}
                                 </td>
                                 <td><output class="fw-semibold js-cod">{{ r.cod_licencia|default:"—" }}</output></td>
                                 <td class="text-nowrap">{{ r.desde|date:"d/m/Y" }}</td>
@@ -282,12 +299,57 @@ Prorrogar.
         <button type="submit" class="btn btn-primary mb-4">Guardar artículos, oficina, año y resoluciones</button>
     {% endif %}
 </form>
+{% endif %}
 
-<div class="card shadow-sm border-0 mb-4">
+{# También sin renglones: una licencia sin fecha de fin se numera con el mes en que empieza. #}
+{% if hay_renglones or por_emitir %}
+<div class="card shadow-sm border-0 mb-4" id="disposiciones-a-emitir">
     <div class="card-header bg-dark text-white">
         <h2 class="h5 mb-0">Disposiciones del mes a emitir</h2>
     </div>
     <div class="card-body">
+        <details class="border rounded p-3 mb-3" id="ayuda-emitir">
+            <summary class="fw-semibold" style="cursor: pointer;">¿Qué es emitir y qué pasa al hacerlo?</summary>
+            <p class="mt-3 mb-2">
+                Emitir es <strong>darle número a las disposiciones internas</strong> del mes: el instrumento
+                con el que el instituto otorga cada licencia, permiso o inasistencia justificada (formulario DL-01).
+            </p>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <h3 class="h6">Antes de emitir</h3>
+                    <ol class="mb-0">
+                        <li>Procesá el mes, para traer lo último de la asistencia diaria.</li>
+                        <li>Recibí los formularios que falten: una falta sin papel no lleva disposición.</li>
+                        <li>Elegí el artículo de cada renglón y guardá.</li>
+                    </ol>
+                </div>
+                <div class="col-md-6">
+                    <h3 class="h6">Al emitir</h3>
+                    <ul class="mb-0">
+                        <li>Cada docente recibe <strong>un solo número por período</strong>, igual para todas sus materias.</li>
+                        <li>Los números siguen al último de la oficina en el año y van <strong>por orden alfabético de apellido</strong>, sin separar licencias, permisos e inasistencias.</li>
+                        <li>El número queda en la licencia y en sus renglones, también los de otros meses.</li>
+                        <li>Quién emitió, cuándo y qué números quedan en la bitácora.</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h3 class="h6">Qué no se numera</h3>
+                    <ul class="mb-0">
+                        <li>Las faltas que todavía esperan el formulario.</li>
+                        <li>Las injustificadas: quedan para el descuento.</li>
+                        <li>Lo que ya tiene número: volver a emitir no lo cambia.</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h3 class="h6">Después de emitir</h3>
+                    <ul class="mb-0">
+                        <li>No se puede deshacer, pero el número y la oficina se corrigen abajo, en <em>Disposiciones del mes</em>.</li>
+                        <li>Lo que llegue más tarde recibe los números siguientes al volver a emitir, así que conviene emitir una vez, a fin de mes.</li>
+                        <li>Se puede imprimir el formulario DL-01 de cada disposición.</li>
+                    </ul>
+                </div>
+            </div>
+        </details>
         <p class="text-secondary">
             Licencias, faltas con formulario y permisos se numeran juntos a fin de mes (RF-16):
             una sola disposición por docente y período, correlativas y en orden alfabético por
@@ -306,9 +368,9 @@ Prorrogar.
                             licencia desde el {{ bloque.desde|date:"d/m/Y" }}, sin fecha de fin
                             ({{ bloque.materias|length }} materia{{ bloque.materias|length|pluralize }})
                         {% endif %}
-                        {% if bloque.renglones.0.marca == "LIC" or bloque.renglones.0.marca == "LT" or not bloque.hasta %}
+                        {% if bloque.tipo == "licencia" %}
                             <span class="badge text-bg-primary">Licencia</span>
-                        {% elif bloque.renglones.0.marca == "P" %}
+                        {% elif bloque.tipo == "permiso" %}
                             <span class="badge text-bg-secondary">Permiso</span>
                         {% else %}
                             <span class="badge text-bg-warning">Inasistencia</span>
@@ -317,12 +379,49 @@ Prorrogar.
                 {% endfor %}
             </ul>
             {% if puede_modificar %}
-            <form method="post"
-                  onsubmit="return confirm('Se van a emitir {{ por_emitir|length }} disposiciones. ¿Confirma?');">
-                {% csrf_token %}
-                <input type="hidden" name="accion" value="emitir">
-                <button type="submit" class="btn btn-primary">Emitir disposiciones</button>
-            </form>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-emitir">
+                Emitir disposiciones
+            </button>
+            {# Confirmación: qué se va a numerar, antes de hacerlo. #}
+            <div class="modal fade" id="modal-emitir" tabindex="-1" aria-labelledby="titulo-modal-emitir" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <form method="post" class="modal-content">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="emitir">
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="titulo-modal-emitir">Emitir {{ emision.cantidad }} disposici{{ emision.cantidad|pluralize:"ón,ones" }}</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>
+                                Se {{ emision.cantidad|pluralize:"va,van" }} a numerar
+                                {% if emision.cantidad == 1 %}la <strong>N° {{ emision.primero }}/{{ anio }}</strong>{% else %}de la <strong>N° {{ emision.primero }}/{{ anio }}</strong> a la <strong>N° {{ emision.ultimo }}/{{ anio }}</strong>{% endif %}
+                                ({{ nombre_mes }} de {{ anio }}):
+                            </p>
+                            <ul>
+                                {% if emision.licencias %}<li>{{ emision.licencias }} licencia{{ emision.licencias|pluralize }}</li>{% endif %}
+                                {% if emision.permisos %}<li>{{ emision.permisos }} permiso{{ emision.permisos|pluralize }}</li>{% endif %}
+                                {% if emision.inasistencias %}<li>{{ emision.inasistencias }} inasistencia{{ emision.inasistencias|pluralize }} con formulario</li>{% endif %}
+                            </ul>
+                            {% if sin_formulario or emision.injustificadas %}
+                                <p class="mb-2">Quedan afuera:
+                                    {% if sin_formulario %}{{ sin_formulario|length }} falta{{ sin_formulario|length|pluralize }} sin formulario{% endif %}{% if sin_formulario and emision.injustificadas %} y {% endif %}{% if emision.injustificadas %}{{ emision.injustificadas }} injustificada{{ emision.injustificadas|pluralize }}{% endif %}.
+                                </p>
+                            {% endif %}
+                            {% if emision.sin_articulo %}
+                                <div class="alert alert-warning mb-2">
+                                    {{ emision.sin_articulo }} rengl{{ emision.sin_articulo|pluralize:"ón,ones" }} todavía no tiene{{ emision.sin_articulo|pluralize:"n" }} artículo: se numera{{ emision.sin_articulo|pluralize:"n" }} igual y se puede{{ emision.sin_articulo|pluralize:"n" }} imputar después.
+                                </div>
+                            {% endif %}
+                            <p class="mb-0">No se puede deshacer. El número y la oficina se pueden corregir después.</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Emitir ahora</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
             {% endif %}
         {% else %}
             <p class="text-muted mb-0">No hay disposiciones pendientes de emitir en este mes.</p>
@@ -330,6 +429,9 @@ Prorrogar.
     </div>
 </div>
 
+{% endif %}
+
+{% if hay_renglones %}
 {# RN-11: disposiciones del mes, agrupadas por número. Número y oficina editables. #}
 <div class="card shadow-sm border-0 mb-4" id="disposiciones-del-mes">
     <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -339,8 +441,8 @@ Prorrogar.
     <div class="card-body">
         {% if emitidas %}
             <p class="text-secondary small">
-                Las de licencias se generan al guardar cada licencia. Acá se pueden corregir el
-                número y la oficina; si un número ya existe en la oficina y el año, el sistema avisa.
+                Ya tienen su número. Acá se pueden corregir el número y la oficina; si un número
+                ya existe en la oficina y el año, el sistema avisa.
             </p>
             <form method="post">
                 {% csrf_token %}
@@ -355,6 +457,7 @@ Prorrogar.
                                 <th>Desde</th>
                                 <th>Hasta</th>
                                 <th>Materias / cargos</th>
+                                <th><span class="visually-hidden">Imprimir</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -385,11 +488,16 @@ Prorrogar.
                                     <td>
                                         {% for r in disp.renglones %}
                                             <div>
-                                                {% if r.designacion.espacio_curricular %}{{ r.designacion.espacio_curricular.nombre }}{% else %}{{ r.designacion.cargo.descripcion }}{% endif %}
+                                                {{ r.designacion.materia_y_carrera }}
                                                 <span class="text-secondary small">· {{ r.planilla|default:"pendiente" }} · {{ r.horas|floatformat:"-2" }} hs{% if r.cod_licencia %} · {{ r.cod_licencia }}{% endif %}</span>
                                                 {% if r.licencia_id %}<a class="small" href="{% url 'licencias:detalle_licencia' r.licencia_id %}">Ver licencia</a>{% endif %}
                                             </div>
                                         {% endfor %}
+                                    </td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-primary text-nowrap" href="{% url 'licencias:dl01_renglon' disp.renglones.0.pk %}">
+                                            <i class="bi bi-printer"></i> DL-01
+                                        </a>
                                     </td>
                                 </tr>
                             {% endfor %}

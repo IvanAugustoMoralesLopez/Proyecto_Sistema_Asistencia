@@ -30,12 +30,15 @@
                 <th class="centro">Miércoles</th>
                 <th class="centro">Jueves</th>
                 <th class="centro">Viernes</th>
+                <th>Espacio curricular</th>
+                <th>Carrera</th>
+                {# Tipo, N°, Año y Org. emisor son una sola norma: van juntos. #}
                 <th>Tipo</th>
                 <th class="centro">N°</th>
                 <th class="centro">Año</th>
                 <th>Org. emisor</th>
-                <th>Espacio curricular</th>
-                <th>Vigencia</th>
+                <th>Desde</th>
+                <th>Hasta</th>
                 <th>Acciones</th>
             </tr>
         </thead>
@@ -56,19 +59,14 @@
                     <td class="centro">{{ designacion.horas_por_dia.MIE|default:"—" }}</td>
                     <td class="centro">{{ designacion.horas_por_dia.JUE|default:"—" }}</td>
                     <td class="centro">{{ designacion.horas_por_dia.VIE|default:"—" }}</td>
+                    <td>{{ designacion.espacio_curricular|default:"—" }}</td>
+                    <td>{{ designacion.carrera|default:"—" }}</td>
                     <td>{{ designacion.norma_tipo|default:"—" }}</td>
                     <td class="centro">{{ designacion.norma_numero|default:"—" }}</td>
                     <td class="centro">{{ designacion.norma_anio|default:"—" }}</td>
                     <td>{{ designacion.organismo_emisor|default:"—" }}</td>
-                    <td>
-                        {{ designacion.espacio_curricular|default:"—" }}
-                        {% if designacion.carrera %}<div class="small text-secondary">{{ designacion.carrera.nombre }}</div>{% endif %}
-                    </td>
-                    <td>
-                        {{ designacion.desde_texto }}
-                        –
-                        {{ designacion.hasta_texto }}
-                    </td>
+                    <td>{{ designacion.desde_texto }}</td>
+                    <td>{{ designacion.hasta_texto }}</td>
                     <td class="text-nowrap">
                         <a class="btn btn-sm btn-outline-primary"
                            href="{% url 'personal:gestion_legajos' %}?dni={{ designacion.persona.dni }}">
@@ -78,7 +76,7 @@
                 </tr>
             {% empty %}
                 <tr>
-                    <td colspan="18" class="text-center py-4">
+                    <td colspan="20" class="text-center py-4">
                         {% if consulta %}
                             No se encontraron designaciones que coincidan con “{{ consulta }}”.
                         {% else %}

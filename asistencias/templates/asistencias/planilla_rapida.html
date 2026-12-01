@@ -175,7 +175,7 @@
                         <td data-rotulo="Materias y cargos de hoy">
                             {% for fila in agente.materias %}
                                 <div>
-                                    {% if fila.designacion.espacio_curricular %}{{ fila.designacion.espacio_curricular.nombre }}{% else %}{{ fila.designacion.cargo.descripcion }}{% endif %}
+                                    {{ fila.designacion.materia_y_carrera }}
                                     <span class="asis-apoyo">
                                         {% if fila.horario %}
                                             · {{ fila.horas_dia|floatformat:"-2" }} hs{% if fila.horario.hora_inicio and fila.horario.hora_fin %} ({{ fila.horario.hora_inicio|time:"H:i" }}–{{ fila.horario.hora_fin|time:"H:i" }}){% endif %}

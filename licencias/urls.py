@@ -13,6 +13,10 @@ from .views import (
     planilla_mensual_csv,
     resoluciones_licencia,
     descargar_resolucion,
+    dl01_licencia,
+    dl01_renglon,
+    topes_articulos,
+    topes_docentes,
 )
 
 app_name = "licencias"
@@ -80,4 +84,8 @@ urlpatterns = [
         descargar_resolucion,
         name="descargar_resolucion",
     ),
+    path("<int:licencia_id>/dl-01/", dl01_licencia, name="dl01_licencia"),
+    path("planilla/renglon/<int:renglon_id>/dl-01/", dl01_renglon, name="dl01_renglon"),
+    path("topes/", topes_docentes, name="topes"),
+    path("topes/articulos/", topes_articulos, name="topes_articulos"),
 ]

@@ -94,7 +94,7 @@ python manage.py cargar_nomenclador
 
 `migrate` crea las tablas, las marcas de asistencia y los tres roles. Las marcas siguen el Documento de Requerimientos v2.0: **P = Permiso, I = Inasistencia, LIC = Licencia médica o especial, LT = Largo tratamiento, PR = Presente**. Si tu base ya tenía registros con el significado anterior (P = Presente, PR = Presente retirado), la migración `asistencias 0011` los convierte solos: los P pasan a PR y los PR pasan a I con una nota en las observaciones. También crea el catálogo de tipos de instrumento legal (Resolución y Disposición). `sincronizar_roles` deja los permisos de cada rol al día.
 
-`cargar_nomenclador` carga los 148 artículos del Nomenclador de Licencias oficial (`licencias/data/nomenclador.csv`): sin este paso, el selector de artículos de la planilla mensual queda vacío o con artículos de prueba. Se puede correr las veces que haga falta (crea los códigos nuevos y actualiza los que cambiaron); con `--dry-run` muestra qué haría sin guardar nada.
+`cargar_nomenclador` carga los 148 artículos del Nomenclador de Licencias oficial (`licencias/data/nomenclador.csv`): sin este paso, el selector de artículos de la planilla mensual queda vacío o con artículos de prueba. Se puede correr las veces que haga falta (crea los códigos nuevos y actualiza los que cambiaron); con `--dry-run` muestra qué haría sin guardar nada. Los topes que se cambiaron a mano en **Topes de licencia** no se tocan; `--restablecer-topes` los vuelve al valor oficial.
 
 ### 6. Cargar datos de prueba (opcional)
 
@@ -118,9 +118,12 @@ La carpeta `demo/` trae una planilla de personal ficticia para probar la importa
 2. Cuando llega el formulario en papel, en **Recepción de formularios** la inasistencia pasa a LIC, LT o P. Las licencias se cargan en **Nueva licencia**, una vez por docente: el sistema detecta sus materias y marca solo los días en la asistencia. Una licencia sin fecha de fin se marca hasta hoy.
 3. A fin de mes, en **Planilla mensual IL-01 / IL-02**, *Procesar el mes* arma un renglón por docente, período y materia, con las horas afectadas.
 4. Se elige el artículo de cada renglón (solo los de su situación de revista) y se guarda: el renglón pasa a IL-01 o IL-02.
-5. En **Disposiciones del mes a emitir** se revisa la vista previa y se emite (RF-16): cada docente y período recibe un número correlativo, en orden alfabético. Hasta ese momento, las licencias figuran como «Pendiente de numerar». Las licencias sin fecha de fin aparecen en un cuadro propio de la planilla y en **Alertas**.
+5. En **Disposiciones del mes a emitir** se revisa la vista previa y se emite (RF-16): cada docente y período recibe un número correlativo, en orden alfabético. La pantalla explica qué se numera y qué no, y antes de confirmar muestra un resumen. Hasta ese momento, las licencias figuran como «Pendiente de numerar». Las licencias sin fecha de fin aparecen en un cuadro propio de la planilla y en **Alertas**.
+6. Con el número asignado se imprime el **Formulario DL-01** de cada disposición, desde *Disposiciones del mes* o desde el detalle de la licencia. El firmado se sube en PDF con el botón **Formulario DL-01** de *Licencias otorgadas*.
 
-Para mirar el mes completo, en **Asistencia del día** está la pestaña **Mes**: una fila por docente y una columna por día, como la hoja «ASISTENCIA» del Excel. Se puede filtrar por carrera, exportar a CSV e imprimir. Un «·» marca un día con clase que todavía no se cargó.
+En **Topes de licencia** se ve cuántos días usó y le quedan a cada docente en cada artículo, y se cambia el tope de los artículos. Cuentan las licencias y también lo imputado en la planilla mensual, en días hábiles o corridos según el artículo. El mes en que empieza el ciclo se elige en **Parámetros**.
+
+Para mirar el mes completo, en **Asistencia diaria** está la pestaña **Mes**: una fila por docente y una columna por día, como la hoja «ASISTENCIA» del Excel. Se puede filtrar por carrera, exportar a CSV e imprimir. Un «·» marca un día con clase que todavía no se cargó.
 
 El detalle de qué cambió para cumplir cada requerimiento está en `CAMBIOS_REQUERIMIENTOS_v2.md`.
 

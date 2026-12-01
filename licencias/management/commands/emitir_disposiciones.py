@@ -21,6 +21,10 @@ class Command(BaseCommand):
             raise CommandError(str(error))
 
         for numero, renglones in emitidas:
+            if not renglones:
+                # Licencia sin fecha de fin que todavía no tiene días marcados.
+                self.stdout.write(f"Disp. {numero}/{anio}  licencia sin fecha de fin")
+                continue
             docente = renglones[0].designacion.persona.apellido_nombre
             self.stdout.write(
                 f"Disp. {numero}/{anio}  {docente}  "

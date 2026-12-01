@@ -14,7 +14,7 @@
             <p class="encabezado-planilla__subtitulo">
                 {{ registro.fecha|date:"l j \d\e F \d\e Y" }} ·
                 DNI {{ registro.designacion.persona.dni }} ·
-                {{ registro.designacion.cargo.descripcion }}{% if registro.designacion.espacio_curricular %} · {{ registro.designacion.espacio_curricular.nombre }}{% endif %}
+                {{ registro.designacion.cargo.descripcion }}{% if registro.designacion.espacio_curricular %} · {{ registro.designacion.materia_y_carrera }}{% endif %}
             </p>
         </div>
 

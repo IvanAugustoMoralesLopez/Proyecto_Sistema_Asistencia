@@ -13,10 +13,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from asistencias.models import EventoAsistencia, RegistroAsistencia
-from personal.models import Designacion
+from personal.models import Designacion, Persona
 from licencias.dias import fecha_de_hoy
 from licencias.models import LicenciaOtorgada
-from licencias.services import dias_usados_en_anio
+from licencias.topes import articulos_con_tope, fechas_usadas
 
 from .auditoria import AccionesReportes
 
@@ -71,6 +71,9 @@ _OBJETIVO_FIJO = {
     _A.CATALOGO_BAJA: "Catálogo",
     _A.IMPORTACION: "Importación de personal",
     _A.PLANILLA_MENSUAL: "Planilla mensual IL-01 / IL-02",
+    _A.LEGAJO_ALTA: "Legajo",
+    _A.LEGAJO_EDITAR: "Legajo",
+    _A.LEGAJO_BAJA: "Legajo",
 }
 
 
@@ -403,53 +406,41 @@ def calcular_alertas(anio, umbral=UMBRAL_POR_DEFECTO):
     Docentes que consumieron al menos `umbral` % del tope anual de días de
     un artículo de licencia. Solo se evalúan los artículos con tope numérico.
 
-    Los días se calculan con licencias.services.dias_usados_en_anio, la misma
-    regla de conteo del módulo de licencias. Un docente se evalúa por
-    artículo, sumando todas las licencias de ese artículo en el año.
+    La cuenta es la de `licencias.topes`, la misma que valida al cargar una
+    licencia y que muestra Licencias › Topes: por código del nomenclador, en
+    días hábiles o corridos según el artículo.
 
-    RN-08: el «año» del tope es el ciclo lectivo que empieza en `anio`; el
-    mes de inicio sale de los parámetros del sistema (1 = año calendario).
+    RN-08: el «año» del tope es el ciclo que empieza en `anio`; el mes de
+    inicio sale de los parámetros del sistema (1 = año calendario).
     """
-    from licencias.dias import limites_del_ciclo
-
-    inicio_ciclo, fin_ciclo = limites_del_ciclo(anio)
-    licencias = (
-        LicenciaOtorgada.objects.filter(
-            articulo__tope_dias_anual__isnull=False,
-            articulo__tope_dias_anual__gt=0,
-            desde__lte=fin_ciclo,
-        )
-        .filter(Q(hasta__isnull=True) | Q(hasta__gte=inicio_ciclo))
-        .select_related("designacion__persona", "articulo")
-        .order_by("-desde", "-pk")
+    articulos = {a.pk: a for a in articulos_con_tope()}
+    usadas = fechas_usadas(anio, articulos=list(articulos))
+    nombres = dict(
+        Persona.objects.filter(pk__in={dni for dni, _ in usadas})
+        .values_list("pk", "apellido_nombre")
     )
 
-    # Un renglón por (docente, artículo). Si el artículo tiene distinto tope
-    # según la situación de revista, se usa el de la licencia más reciente.
-    pares = {}
-    for licencia in licencias:
-        persona = licencia.designacion.persona
-        pares.setdefault((persona.dni, licencia.articulo.articulo), licencia)
-
     alertas = []
-    for (dni, codigo), licencia in pares.items():
-        tope = licencia.articulo.tope_dias_anual
-        usados = dias_usados_en_anio(dni, codigo, anio)
+    for (dni, articulo_id), fechas in usadas.items():
+        articulo = articulos[articulo_id]
+        tope = articulo.tope_dias_anual
+        usados = len(fechas)
         porcentaje = round(usados * 100 / tope)
         if porcentaje >= umbral:
             alertas.append({
                 "dni": dni,
-                "docente": licencia.designacion.persona.apellido_nombre,
-                "articulo": codigo,
-                "tipo_licencia": licencia.articulo.tipo_licencia,
+                "docente": nombres[dni],
+                "articulo": articulo.articulo,
+                "cod_licencia": articulo.cod_licencia,
+                "tipo_licencia": articulo.tipo_licencia,
+                "computo": articulo.get_tope_computo_display().lower(),
                 "usados": usados,
                 "tope": tope,
                 "restantes": max(tope - usados, 0),
                 "porcentaje": porcentaje,
                 "agotado": usados >= tope,
             })
-
-    alertas.sort(key=lambda a: (-a["porcentaje"], a["docente"]))
+    alertas.sort(key=lambda a: (-a["porcentaje"], a["docente"], a["cod_licencia"]))
     return alertas
 
 
@@ -674,7 +665,7 @@ def calcular_licencias_por_vencer(dias=DIAS_ANTICIPACION_POR_DEFECTO, hoy=None):
         LicenciaOtorgada.objects.filter(hasta__gte=hoy, hasta__lte=limite)
         .select_related(
             "designacion__persona", "designacion__cargo",
-            "designacion__espacio_curricular", "articulo",
+            "designacion__espacio_curricular", "designacion__carrera", "articulo",
         )
         .order_by("hasta", "designacion__persona__apellido_nombre", "pk")
     )
@@ -682,10 +673,7 @@ def calcular_licencias_por_vencer(dias=DIAS_ANTICIPACION_POR_DEFECTO, hoy=None):
     filas, por_pedido = [], {}
     for lic in licencias:
         designacion = lic.designacion
-        materia = (
-            designacion.espacio_curricular.nombre
-            if designacion.espacio_curricular_id else str(designacion.cargo)
-        )
+        materia = designacion.materia_y_carrera
         clave = lic.grupo or f"pk-{lic.pk}"
         if clave in por_pedido:
             fila = por_pedido[clave]
@@ -732,7 +720,7 @@ def calcular_licencias_sin_fin(hoy=None):
         LicenciaOtorgada.objects.filter(hasta__isnull=True)
         .select_related(
             "designacion__persona", "designacion__cargo",
-            "designacion__espacio_curricular", "articulo",
+            "designacion__espacio_curricular", "designacion__carrera", "articulo",
         )
         .order_by("desde", "designacion__persona__apellido_nombre", "pk")
     )
@@ -740,10 +728,7 @@ def calcular_licencias_sin_fin(hoy=None):
     filas, por_pedido = [], {}
     for lic in licencias:
         designacion = lic.designacion
-        materia = (
-            designacion.espacio_curricular.nombre
-            if designacion.espacio_curricular_id else str(designacion.cargo)
-        )
+        materia = designacion.materia_y_carrera
         clave = lic.grupo or f"pk-{lic.pk}"
         if clave in por_pedido:
             por_pedido[clave]["materias"].append(materia)

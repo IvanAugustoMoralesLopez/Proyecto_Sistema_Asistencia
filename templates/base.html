@@ -72,7 +72,7 @@
                 {% if perms.asistencias.view_registroasistencia %}
                 <p class="sidebar__titulo">Asistencia</p>
                 <a class="sidebar__link" href="{% url 'asistencia:registro_diario' %}">
-                    <i class="bi bi-calendar-check"></i><span>Asistencia del Dia</span>
+                    <i class="bi bi-calendar-check"></i><span>Asistencia diaria</span>
                 </a>
                 {% if perms.asistencias.add_registroasistencia %}
                 <a class="sidebar__link" href="{% url 'asistencia:planilla_rapida' %}">
@@ -109,6 +109,9 @@
                 {% if perms.licencias.view_licenciaotorgada %}
                 <a class="sidebar__link" href="{% url 'licencias:listado_licencias_otorgadas' %}">
                     <i class="bi bi-list-ul"></i><span>Licencias otorgadas</span>
+                </a>
+                <a class="sidebar__link" href="{% url 'licencias:topes' %}">
+                    <i class="bi bi-speedometer2"></i><span>Topes de licencia</span>
                 </a>
                 {% now "Y" as anio_actual %}{% now "n" as mes_actual %}
                 <a class="sidebar__link" data-match="/licencias/planilla/" href="{% url 'licencias:planilla_mensual' anio=anio_actual mes=mes_actual %}">

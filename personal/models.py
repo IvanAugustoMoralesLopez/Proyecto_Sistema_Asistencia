@@ -5,6 +5,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models, transaction
 from django.db.models import F, Q
 
+from reportes.autoria import ConAutoria
+
 
 # RN-09: las vigencias admiten una fecha o las cadenas especiales.
 TEXTO_SIN_INICIO = "SIN INICIO"
@@ -15,7 +17,7 @@ TEXTO_SIN_TERMINO = "SIN TERMINO"
 FECHA_SIN_INICIO = date(1900, 1, 1)
 
 
-class Persona(models.Model):
+class Persona(ConAutoria):
     dni = models.CharField(
         max_length=10,
         primary_key=True,
@@ -80,7 +82,7 @@ class Persona(models.Model):
         super().save(*args, **kwargs)
 
 
-class Cargo(models.Model):
+class Cargo(ConAutoria):
     # Código oficial del cargo: solo números (150 Secretaría, 155 Director de
     # Estudio, 165 Bedel, 166 Horas cátedra).
     codigo = models.CharField(
@@ -105,7 +107,7 @@ class Cargo(models.Model):
         return self.descripcion
 
 
-class Carrera(models.Model):
+class Carrera(ConAutoria):
     nombre = models.CharField(max_length=120, unique=True)
     plan_estudio = models.CharField(max_length=60, blank=True)
     anio_plan = models.PositiveSmallIntegerField(blank=True, null=True)
@@ -122,7 +124,7 @@ class Carrera(models.Model):
         return self.nombre
 
 
-class EspacioCurricular(models.Model):
+class EspacioCurricular(ConAutoria):
     """
     Materia. Se carga una sola vez y puede pertenecer a varias carreras; la
     carrera concreta de cada docente la indica su designación.
@@ -236,7 +238,7 @@ def _usuario_de_la_peticion():
     return obtener_usuario_actual()
 
 
-class TipoInstrumentoLegal(models.Model):
+class TipoInstrumentoLegal(ConAutoria):
     """
     Catálogo de tipos de instrumento legal (RF-05): Resolución, Disposición,
     etc. Se administra desde Personal → Catálogos y alimenta el campo «tipo de
@@ -266,7 +268,7 @@ class TipoInstrumentoLegal(models.Model):
         return [("", "---------")] + [(nombre, nombre) for nombre in nombres]
 
 
-class Designacion(models.Model):
+class Designacion(ConAutoria):
     class Situacion(models.TextChoices):
         TITULAR = "TIT", "Titular"
         INTERINO = "INT", "Interino"
@@ -402,6 +404,23 @@ class Designacion(models.Model):
     def hasta_texto(self):
         """Hasta para mostrar: dd/mm/aaaa o «SIN TERMINO» (RN-09)."""
         return self.hasta.strftime("%d/%m/%Y") if self.hasta else TEXTO_SIN_TERMINO
+
+    @property
+    def nombre_materia(self):
+        """La materia que dicta, o el cargo si la designación no tiene una."""
+        if self.espacio_curricular_id:
+            return self.espacio_curricular.nombre
+        return self.cargo.descripcion
+
+    @property
+    def materia_y_carrera(self):
+        """
+        «Álgebra (Profesorado en Física)»: la misma materia puede dictarse en
+        varias carreras, así que el nombre solo no alcanza para distinguirla.
+        """
+        if self.espacio_curricular_id and self.carrera_id:
+            return f"{self.nombre_materia} ({self.carrera.nombre})"
+        return self.nombre_materia
 
     def vigente_en(self, fecha):
         return (

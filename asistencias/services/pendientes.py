@@ -144,12 +144,6 @@ def estado_en(aviso, vence, hoy):
     return ESTADO_EN_PLAZO
 
 
-def _materia(designacion):
-    if designacion.espacio_curricular_id:
-        return designacion.espacio_curricular.nombre
-    return designacion.cargo.descripcion
-
-
 def pendientes(hoy=None, *, persona_id=None, fecha=None, tipo=None):
     """
     Pendientes agrupados por docente, día y tipo, ordenados: primero los
@@ -167,6 +161,7 @@ def pendientes(hoy=None, *, persona_id=None, fecha=None, tipo=None):
             "designacion__persona",
             "designacion__cargo",
             "designacion__espacio_curricular",
+            "designacion__carrera",
             "pospuesto_por",
         )
         .filter(condicion_pendiente())
@@ -212,7 +207,7 @@ def pendientes(hoy=None, *, persona_id=None, fecha=None, tipo=None):
                 "fecha": fecha_grupo,
                 "tipo": tipo_grupo,
                 "registros": del_grupo,
-                "materias": [_materia(r.designacion) for r in del_grupo],
+                "materias": [r.designacion.materia_y_carrera for r in del_grupo],
                 "horas": sum(r.horas_inasistidas for r in del_grupo),
                 "aviso": aviso,
                 "vence": vence,

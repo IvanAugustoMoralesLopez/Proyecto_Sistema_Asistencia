@@ -5,18 +5,21 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
+from reportes.autoria import ConAutoria
+
 from .clasificacion import CATEGORIA_CHOICES
 from .dias import (
+    COMPUTO_CHOICES,
+    COMPUTO_HABILES,
     ciclo_de,
-    contar_dias_habiles,
     fecha_de_hoy,
+    listar_dias,
     mes_inicio_ciclo,
-    rango_en_anio,
     rango_en_ciclo,
 )
 
 
-class LicenciaArticulo(models.Model):
+class LicenciaArticulo(ConAutoria):
     CLASE_CHOICES = [
         ('Licencia', 'Licencia'),
         ('Permiso', 'Permiso'),
@@ -48,6 +51,19 @@ class LicenciaArticulo(models.Model):
         verbose_name="Tope de días por año",
         help_text="Vacío = sin tope numérico.",
     )
+    # El nomenclador habla de días corridos en algunos artículos (por ejemplo,
+    # licencia anual) y de hábiles o laborables en otros.
+    tope_computo = models.CharField(
+        max_length=10,
+        choices=COMPUTO_CHOICES,
+        default=COMPUTO_HABILES,
+        db_default=COMPUTO_HABILES,
+        verbose_name="Días del tope",
+    )
+    # El tope se cambió a mano: `cargar_nomenclador` no lo pisa.
+    tope_editado = models.BooleanField(
+        default=False, db_default=False, editable=False,
+    )
 
     class Meta:
         db_table = 'licencia_articulo'
@@ -59,7 +75,7 @@ class LicenciaArticulo(models.Model):
         return f"{self.articulo} - {self.tipo_licencia}"
 
 
-class LicenciaOtorgada(models.Model):
+class LicenciaOtorgada(ConAutoria):
     designacion = models.ForeignKey('personal.Designacion', on_delete=models.RESTRICT)
     articulo = models.ForeignKey(LicenciaArticulo, on_delete=models.RESTRICT)
     sit_rev = models.CharField(max_length=20)
@@ -168,10 +184,10 @@ class LicenciaOtorgada(models.Model):
         if (self.resolucion_excepcion or '').strip():
             return
 
-        # Import local: services importa models, así que no puede ir arriba.
-        from .services import dias_usados_en_ciclo
+        # Import local: topes importa models, así que no puede ir arriba.
+        from .topes import fechas_usadas
 
-        # RN-08: el tope es por ciclo lectivo (de marzo a febrero, según los
+        # RN-08: el tope es por ciclo (el mes en que empieza sale de los
         # parámetros del sistema): una licencia que cruza de ciclo se reparte
         # y cada parte se controla contra el tope de su propio ciclo.
         hoy = fecha_de_hoy()
@@ -184,18 +200,22 @@ class LicenciaOtorgada(models.Model):
             if rango is None:
                 continue
             inicio, fin = rango
-            dias_pedidos = contar_dias_habiles(inicio, fin)
+            pedidas = set(listar_dias(inicio, fin, self.articulo.tope_computo))
 
             # Al editar (self.pk existe) se excluye esta misma licencia del
             # conteo, para que no se cuente contra sí misma. En un alta es None.
             # Se cuenta por código del nomenclador: cada código tiene su tope.
-            dias_ya_usados = dias_usados_en_ciclo(
-                self.designacion.persona.dni,
-                self.articulo,
+            usadas = set().union(*fechas_usadas(
                 ciclo,
+                dnis=[self.designacion.persona_id],
+                articulos=[self.articulo_id],
                 excluir_id=self.pk,
                 excluir_grupo=self.grupo,
-            )
+            ).values())
+            # Un día que ya contaba (otra materia, o la falta imputada en la
+            # planilla mensual) no se suma dos veces.
+            dias_ya_usados = len(usadas)
+            dias_pedidos = len(pedidas - usadas)
 
             if dias_ya_usados + dias_pedidos > tope:
                 # La situación de revista sale del artículo del catálogo, que es
@@ -207,7 +227,8 @@ class LicenciaOtorgada(models.Model):
                     'hasta': (
                         f"Tope excedido. El límite del artículo {self.articulo.articulo} "
                         f"según el Estatuto Docente de la provincia del Chaco{para} "
-                        f"es {tope} días por ciclo lectivo. "
+                        f"es {tope} días {self.articulo.get_tope_computo_display().lower()} "
+                        "por ciclo lectivo. "
                         f"El docente ya usó {dias_ya_usados} días{en_ciclo} y ahora "
                         f"solicita {dias_pedidos} más."
                     )
@@ -241,14 +262,26 @@ def validar_resolucion_pdf(archivo):
         raise ValidationError("El archivo no es un PDF válido.")
 
 
-class ResolucionAdjunta(models.Model):
-    """RF-16: resolución ministerial o externa adjunta a una licencia (PDF)."""
+class ResolucionAdjunta(ConAutoria):
+    """
+    PDF adjunto a una licencia: el formulario DL-01 firmado (la disposición
+    interna) o una resolución ministerial o externa (RF-16).
+    """
+    class Tipo(models.TextChoices):
+        DL01 = 'DL-01', 'Formulario DL-01'
+        RESOLUCION = 'RESOLUCION', 'Resolución ministerial o externa'
+
+    # Lo adjuntado antes de que existiera el tipo eran resoluciones.
+    tipo = models.CharField(
+        max_length=12, choices=Tipo.choices,
+        default=Tipo.RESOLUCION, db_default=Tipo.RESOLUCION,
+    )
     licencia = models.ForeignKey(
         LicenciaOtorgada, on_delete=models.CASCADE, related_name='resoluciones',
     )
     descripcion = models.CharField(
         max_length=200,
-        help_text="Por ejemplo: Resolución ministerial N° 123/2026.",
+        help_text="Por ejemplo: DL-01 firmado o Resolución ministerial N° 123/2026.",
     )
     archivo = models.FileField(
         upload_to='resoluciones/%Y/%m/',

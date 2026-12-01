@@ -26,9 +26,13 @@
 </form>
 
 <p class="text-muted small">
-    Se cuentan los días hábiles (lunes a viernes) por docente y artículo. Los feriados
-    del calendario escolar no se descuentan: son solo un aviso (RF-10).
-    Solo se evalúan los artículos con tope anual cargado.
+    Se cuentan los días por docente y código de licencia, hábiles o corridos según el
+    artículo. También cuentan las inasistencias y los permisos imputados en la planilla
+    mensual. Los feriados del calendario escolar no se descuentan (RF-10).
+    {% if perms.licencias.view_licenciaotorgada %}
+    Para ver a todos los docentes y cambiar los topes:
+    <a href="{% url 'licencias:topes' %}">Licencias › Topes de licencia</a>.
+    {% endif %}
 </p>
 
 <div class="table-responsive">
@@ -39,6 +43,7 @@
                 <th>DNI</th>
                 <th>Docente</th>
                 <th>Artículo</th>
+                <th>Código</th>
                 <th>Tipo de licencia</th>
                 <th class="text-end">Usados</th>
                 <th class="text-end">Tope</th>
@@ -56,14 +61,15 @@
                     <td>{{ a.dni }}</td>
                     <td>{{ a.docente }}</td>
                     <td>{{ a.articulo }}</td>
+                    <td class="text-nowrap">{{ a.cod_licencia }}</td>
                     <td>{{ a.tipo_licencia }}</td>
                     <td class="text-end">{{ a.usados }}</td>
-                    <td class="text-end">{{ a.tope }}</td>
+                    <td class="text-end text-nowrap">{{ a.tope }} <span class="text-muted small">{{ a.computo }}</span></td>
                     <td class="text-end">{{ a.restantes }}</td>
                     <td class="text-end">{{ a.porcentaje }}</td>
                 </tr>
             {% empty %}
-                <tr><td colspan="9" class="text-center text-muted py-4">No hay docentes cerca de su tope con estos criterios.</td></tr>
+                <tr><td colspan="10" class="text-center text-muted py-4">No hay docentes cerca de su tope con estos criterios.</td></tr>
             {% endfor %}
         </tbody>
     </table>

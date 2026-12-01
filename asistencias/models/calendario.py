@@ -1,7 +1,9 @@
 from django.db import models
 
+from reportes.autoria import ConAutoria
 
-class DiaNoLaborable(models.Model):
+
+class DiaNoLaborable(ConAutoria):
     class Tipo(models.TextChoices):
         FERIADO = "FERIADO", "Feriado"
         ASUETO = "ASUETO", "Asueto"

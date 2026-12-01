@@ -6,9 +6,9 @@ cargos afectados (las designaciones vigentes con clase en el período, según
 el horario) y guarda una LicenciaOtorgada por cada una, todas con el mismo
 grupo y la misma disposición (RN-11: una por agente y período).
 
-La disposición se numera al guardar: se propone el próximo número libre de
-la oficina y el año, y el operador lo puede cambiar. Si el número ya lo usa
-otro pedido, no se guarda.
+La licencia se guarda sin número de disposición: lo recibe a fin de mes, al
+emitir las disposiciones desde la planilla mensual, junto con las
+inasistencias y los permisos y en orden alfabético (RF-16).
 """
 
 import uuid
@@ -249,11 +249,35 @@ def licencias_del_grupo(licencia):
             "designacion__persona",
             "designacion__cargo",
             "designacion__espacio_curricular",
+            "designacion__carrera",
             "articulo",
         )
         .filter(grupo=licencia.grupo)
         .order_by("designacion_id")
     )
+
+
+@transaction.atomic
+def igualar_nro_formulario(licencia):
+    """
+    El formulario en papel es uno solo por pedido: su número se copia a las
+    otras materias de la licencia. Devuelve cuántas cambiaron.
+    """
+    if licencia.grupo is None:
+        return 0
+    otras = (
+        LicenciaOtorgada.objects.select_for_update()
+        .filter(grupo=licencia.grupo)
+        .exclude(pk=licencia.pk)
+    )
+    cambiadas = 0
+    for otra in otras:
+        if (otra.nro_formulario or "") == (licencia.nro_formulario or ""):
+            continue
+        otra.nro_formulario = licencia.nro_formulario
+        otra.save(update_fields=["nro_formulario"])
+        cambiadas += 1
+    return cambiadas
 
 
 @transaction.atomic
@@ -375,7 +399,14 @@ def dias_del_tope(licencia):
     usados = dias_usados_en_ciclo(
         licencia.designacion.persona.dni, licencia.articulo, ciclo
     )
-    return {"usados": usados, "tope": tope, "quedan": max(tope - usados, 0), "anio": ciclo, "ciclo": ciclo}
+    return {
+        "usados": usados,
+        "tope": tope,
+        "quedan": max(tope - usados, 0),
+        "computo": licencia.articulo.get_tope_computo_display().lower(),
+        "anio": ciclo,
+        "ciclo": ciclo,
+    }
 
 
 
@@ -392,6 +423,7 @@ def _uso_del_tope(dni, articulo, ciclo):
         "usados": usados,
         "tope": tope,
         "quedan": max(tope - usados, 0),
+        "computo": articulo.get_tope_computo_display().lower(),
         "porcentaje": min(round(usados * 100 / tope), 100),
         "cerca": usados >= tope * 0.8,
     }

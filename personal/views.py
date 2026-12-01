@@ -455,6 +455,7 @@ def _importar_fila_personal(fila, usuario=None):
             "nombre": persona.apellido_nombre,
             "cargo": "",
             "espacio": "",
+            "carrera": "",
             "resultado": "Solo legajo",
         }
 
@@ -648,6 +649,7 @@ def _importar_fila_personal(fila, usuario=None):
         "nombre": persona.apellido_nombre,
         "cargo": cargo.descripcion,
         "espacio": espacio.nombre if espacio else "",
+        "carrera": carrera.nombre if carrera else "",
         "resultado": "Legajo y designación",
     }
 

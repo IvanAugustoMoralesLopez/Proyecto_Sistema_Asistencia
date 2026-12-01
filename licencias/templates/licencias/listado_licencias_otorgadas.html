@@ -55,6 +55,19 @@
                 </select>
             </div>
 
+            <div class="col-md-4">
+                <label for="nro_formulario" class="form-label">N° de formulario</label>
+                <input
+                    type="search"
+                    name="nro_formulario"
+                    id="nro_formulario"
+                    class="form-control"
+                    maxlength="30"
+                    placeholder="Ej.: F-2026-0007"
+                    value="{{ request.GET.nro_formulario }}"
+                >
+            </div>
+
             <div class="col-md-3">
                 <label for="fecha_desde" class="form-label">Desde</label>
                 <input
@@ -77,7 +90,7 @@
                 >
             </div>
 
-            <div class="col-md-2 d-flex align-items-end gap-2">
+            <div class="col-md-4 d-flex align-items-end gap-2">
                 <button type="submit" class="btn btn-primary">
                     Filtrar
                 </button>
@@ -97,8 +110,9 @@
                 <table class="table table-hover align-middle">
                     <thead>
                         <tr>
+                            <th>N° formulario</th>
                             <th>Docente</th>
-                            <th>Cargo</th>
+                            <th>Cargo y materia</th>
                             <th>Artículo</th>
                             <th>Desde</th>
                             <th>Hasta</th>
@@ -110,12 +124,16 @@
                     <tbody>
                         {% for licencia in licencias %}
                             <tr>
+                                <td class="text-nowrap">{{ licencia.nro_formulario|default:"—" }}</td>
                                 <td>{{ licencia.designacion.persona.apellido_nombre }}</td>
-                                <td>{{ licencia.designacion.cargo }}</td>
-                                <td>{{ licencia.articulo }}</td>
-                                <td>{{ licencia.desde|date:"d/m/Y" }}</td>
-
                                 <td>
+                                        {{ licencia.designacion.cargo }}
+                                        {% if licencia.designacion.espacio_curricular %}<div class="small text-secondary">{{ licencia.designacion.materia_y_carrera }}</div>{% endif %}
+                                    </td>
+                                <td>{{ licencia.articulo }}</td>
+                                <td class="text-nowrap">{{ licencia.desde|date:"d/m/Y" }}</td>
+
+                                <td class="text-nowrap">
                                     {% if licencia.hasta %}
                                         {{ licencia.hasta|date:"d/m/Y" }}
                                     {% else %}
@@ -132,7 +150,7 @@
                                         No
                                     {% endif %}
                                 </td>
-                                <td>
+                                <td class="text-nowrap">
                                     <a
                                         href="{% url 'licencias:detalle_licencia' licencia.id %}"
                                         class="btn btn-sm btn-primary me-1"
@@ -150,7 +168,7 @@
                                         href="{% url 'licencias:resoluciones_licencia' licencia.id %}"
                                         class="btn btn-sm btn-outline-secondary ms-1"
                                     >
-                                        Resoluciones
+                                        Formulario DL-01
                                     </a>
                                 </td>
                             </tr>

@@ -5,7 +5,7 @@ Vistas de asistencias.
 - `registro`: registro diario, alta/edición individual, historial y
   validación de registros.
 - `planilla`: planilla rápida (carga del día completo en una pantalla).
-- `planilla_mes`: pestaña «Mes» de Asistencia del día (planilla mensual
+- `planilla_mes`: pestaña «Mes» de Asistencia diaria (planilla mensual
   de consulta y su exportación a CSV).
 - `cierres`: cierre de jornada, listado de cierres y cierre/reapertura
   de períodos mensuales.

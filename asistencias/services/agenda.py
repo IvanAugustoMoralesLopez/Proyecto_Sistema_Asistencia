@@ -96,7 +96,7 @@ def designaciones_del_dia(fecha, texto="", solo_con_clase=False):
             desde__lte=fecha,
         )
         .filter(Q(hasta__isnull=True) | Q(hasta__gte=fecha))
-        .select_related("persona", "cargo", "espacio_curricular")
+        .select_related("persona", "cargo", "espacio_curricular", "carrera")
         .prefetch_related("horarios")
         .order_by("persona__apellido_nombre", "persona_id", "id")
     )
