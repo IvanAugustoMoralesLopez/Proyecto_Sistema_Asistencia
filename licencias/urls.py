@@ -11,6 +11,7 @@ from .views import (
     generador_disposiciones,
     planilla_mensual,
     planilla_mensual_csv,
+    planilla_mensual_imprimir,
     resoluciones_licencia,
     descargar_resolucion,
     dl01_licencia,
@@ -68,6 +69,11 @@ urlpatterns = [
         "planilla/<int:anio>/<int:mes>/csv/",
         planilla_mensual_csv,
         name="planilla_mensual_csv",
+    ),
+        path(
+        "planilla/<int:anio>/<int:mes>/imprimir/",
+        planilla_mensual_imprimir,
+        name="planilla_mensual_imprimir",
     ),
     path(
         "generador-disposiciones/",

@@ -637,6 +637,37 @@ class PantallaTests(BasePlanillaMensual):
             self.client.get(reverse("licencias:planilla_mensual", args=[2026, 13])).status_code, 404
         )
 
+    
+    def test_imprimir_muestra_los_cuadros_con_la_forma_de_la_pantalla(self):
+        self.licencia_de_zarate()
+        self.marcar(self.m3, date(2026, 10, 22), "I", "2", estado_justificacion="INJUSTIFICADA")
+        self.client.post(self.url, {"accion": "procesar"})
+        imprimir = reverse("licencias:planilla_mensual_imprimir", args=[2026, 10])
+
+        self.assertContains(self.client.get(self.url), imprimir)  # botón en la planilla
+        respuesta = self.client.get(imprimir)
+        self.assertEqual(respuesta.status_code, 200)
+        for texto in (
+            "Planilla mensual · Octubre de 2026",
+            "Cuadro IL-01",
+            "Cuadro IL-02",
+            "Resolución (M.E.C.C. y T.)",
+            "Materia 2",
+            "21/10/2026",
+            "Subtotal de horas afectadas",
+        ):
+            self.assertContains(respuesta, texto)
+        self.assertNotContains(respuesta, "<select")   # valores escritos, sin campos
+        self.assertNotContains(respuesta, "<input")
+
+    def test_imprimir_sin_renglones_avisa_que_falta_procesar(self):
+        respuesta = self.client.get(reverse("licencias:planilla_mensual_imprimir", args=[2026, 10]))
+        self.assertContains(respuesta, "primero hay que procesar el mes")
+
+    def test_imprimir_sin_permiso_no_se_entra(self):
+        self.client.force_login(get_user_model().objects.create_user("nadie2", password="x"))
+        respuesta = self.client.get(reverse("licencias:planilla_mensual_imprimir", args=[2026, 10]))
+        self.assertEqual(respuesta.status_code, 403)
 
 class LicenciaPorDocenteTests(BasePlanillaMensual):
     """

@@ -668,6 +668,33 @@ def planilla_mensual_csv(request, anio: int, mes: int):
     return respuesta
 
 
+@login_required
+@permission_required("licencias.view_licenciaotorgada", raise_exception=True)
+def planilla_mensual_imprimir(request, anio: int, mes: int):
+    """
+    La planilla del mes con la misma forma que la pantalla (faltas sin
+    formulario, IL-01, IL-02 y pendientes de imputar), con los valores
+    escritos en vez de los campos para editar. Se imprime o se guarda como
+    PDF desde el navegador, igual que la hoja DL-01.
+    """
+    from django.utils import timezone
+
+    from reportes.models import ParametroSistema
+
+    _periodo_valido(anio, mes)
+    cuadros = cuadros_del_mes(anio, mes)
+
+    return render(request, "licencias/planilla_mensual_imprimir.html", {
+        "anio": anio,
+        "mes": mes,
+        "nombre_mes": dict(MESES)[mes],
+        "cuadros": cuadros,
+        "hay_renglones": any(cuadro["filas"] for cuadro in cuadros),
+        "sin_formulario": faltas_sin_formulario(anio, mes),
+        "parametros": ParametroSistema.obtener(),
+        "generado": timezone.localtime(),
+    })
+
 
 # ───────────── Licencia por docente ─────────────
 

@@ -56,7 +56,7 @@ Nuevo: `licencias/planilla_mensual.py`, modelo `RenglonMensual` y la pantalla
 | RF-16 / RN-11 | Cumplía | *Emitir disposiciones* da un único número por docente y período, correlativo y en orden alfabético por apellido, continuando la numeración del año (compartida con las licencias). Columna de Resolución del M.E.C.C.yT. como dato externo. |
 | RN-04 / RN-05 | Cumplía | Sin artículo, I y P van a IL-02, LT a IL-01 y LIC queda en "Pendientes de imputar" hasta que se elige el artículo. |
 | RN-07 / RN-08 | Solo al emitir la disposición | Cada renglón nace con Oficina = 1452 (parámetro del sistema) y Año = año del período, editables en la planilla. El alta de licencia también los trae precargados. |
-| INC-01 (diferido) | — | Se agregó una exportación CSV básica de los cuadros. La impresión oficial sigue diferida. |
+| | INC-01 | — | Exportación CSV básica de los cuadros y vista para imprimir o guardar como PDF la planilla del mes (botón «Imprimir / PDF», A4 apaisado, con faltas sin formulario y cuadros IL-01 / IL-02). Reproducir el formulario ministerial idéntico al papel sigue diferido. |
 | INC-02 (diferido) | — | Si la diaria cambia después de emitida una disposición, el renglón no se borra: queda marcado "Revisar" para corregirlo a mano. |
 
 **Reporte por licencias y generador de disposiciones anteriores: retirados.** La

@@ -34,6 +34,8 @@
     {% if hay_renglones %}
         <a class="btn btn-outline-secondary"
            href="{% url 'licencias:planilla_mensual_csv' anio mes %}">Exportar CSV</a>
+            <a class="btn btn-primary" target="_blank" rel="noopener"
+           href="{% url 'licencias:planilla_mensual_imprimir' anio mes %}">Imprimir / PDF</a>
     {% endif %}
 </div>
 
