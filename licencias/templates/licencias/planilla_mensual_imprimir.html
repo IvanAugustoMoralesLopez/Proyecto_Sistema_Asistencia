@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Planilla mensual {{ nombre_mes }} {{ anio }} · IL-01 / IL-02</title>
+    <style>
+        /* Página propia, sin la barra del sistema: lo que se ve es lo que se imprime. */
+        @page { size: A4 landscape; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+            font-size: 10pt;
+            color: #212529;
+            margin: 0;
+            padding: 16px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .barra { display: flex; gap: 8px; margin-bottom: 16px; }
+        .barra button, .barra a {
+            font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+            border: 1px solid #0d6efd; background: #0d6efd; color: #fff; text-decoration: none;
+        }
+        .barra a { background: #fff; color: #0d6efd; }
+        .encabezado { display: flex; justify-content: space-between; align-items: flex-end;
+                      border-bottom: 2px solid #212529; padding-bottom: 6px; margin-bottom: 12px; }
+        .encabezado h1 { font-size: 15pt; margin: 0; }
+        .encabezado p { margin: 2px 0 0; color: #6c757d; }
+        .cuadro { border: 1px solid #dee2e6; border-radius: 6px; margin-bottom: 14px; overflow: hidden; }
+        .cuadro h2 { font-size: 11pt; margin: 0; padding: 7px 10px; background: #212529; color: #fff; }
+        .cuadro.rojo { border-color: #dc3545; }
+        .cuadro.rojo h2 { background: #dc3545; }
+        .cuadro.amarillo h2 { background: #ffc107; color: #212529; }
+        .cuadro .nota { margin: 6px 10px; color: #495057; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 4px 6px; border-bottom: 1px solid #dee2e6; text-align: left; vertical-align: middle; }
+        th { font-weight: 600; border-bottom: 2px solid #adb5bd; }
+        thead { display: table-header-group; }   /* se repite en cada hoja */
+        tr { break-inside: avoid; }
+        .num { text-align: right; }
+        .nowrap { white-space: nowrap; }
+        .sub { display: block; font-size: 8.5pt; color: #6c757d; }
+        .rojo-texto { color: #dc3545; font-size: 8.5pt; }
+        tfoot td { font-weight: 600; background: #f8f9fa; border-bottom: none; }
+        .vacio { margin: 8px 10px; color: #6c757d; }
+        .pie { margin-top: 10px; font-size: 8.5pt; color: #6c757d; }
+        @media print {
+            body { padding: 0; }
+            .barra { display: none; }
+            .cuadro { break-inside: auto; }
+        }
+    </style>
+</head>
+<body>
+<div class="barra">
+    <button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button>
+    <a href="{% url 'licencias:planilla_mensual' anio mes %}">Volver a la planilla</a>
+</div>
+
+<div class="encabezado">
+    <div>
+        <h1>Planilla mensual · {{ nombre_mes }} de {{ anio }}</h1>
+        <p>Cuadros IL-01 / IL-02 · Oficina {{ parametros.codigo_oficina }} · {{ parametros.nombre_oficina }}</p>
+    </div>
+    <p>Generada el {{ generado|date:"d/m/Y H:i" }}</p>
+</div>
+
+{% if not hay_renglones %}
+    <p>Todavía no hay renglones para este mes: primero hay que procesar el mes.</p>
+{% else %}
+
+{% if sin_formulario %}
+<section class="cuadro rojo">
+    <h2>Faltas sin formulario ({{ sin_formulario|length }})</h2>
+    <p class="nota">Inasistencias que todavía no tienen el papel. Si nunca llega, la falta queda como inasistencia en el cuadro IL-02.</p>
+    <table>
+        <thead>
+            <tr><th>Docente</th><th>Día</th><th>Materias afectadas</th></tr>
+        </thead>
+        <tbody>
+            {% for falta in sin_formulario %}
+            <tr>
+                <td>{{ falta.docente.apellido_nombre }}<span class="sub">DNI {{ falta.docente.dni }}</span></td>
+                <td class="nowrap">{{ falta.fecha|date:"d/m/Y" }}</td>
+                <td>
+                    {% for r in falta.renglones %}
+                        <div>{{ r.designacion.materia_y_carrera }} <span class="sub" style="display:inline">· {{ r.horas|floatformat:"-2" }} hs</span></div>
+                    {% endfor %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
+
+{% for cuadro in cuadros %}
+    {% if cuadro.filas or cuadro.planilla != "PENDIENTE" %}
+    <section class="cuadro{% if cuadro.planilla == 'PENDIENTE' %} amarillo{% endif %}">
+        <h2>{{ cuadro.titulo }}</h2>
+        {% if cuadro.filas %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Disp. N°</th>
+                    <th>Docente</th>
+                    <th>Materia / cargo</th>
+                    <th>Sit. rev.</th>
+                    <th>Marca</th>
+                    <th>Artículo</th>
+                    <th>Cód. lic.</th>
+                    <th>Desde</th>
+                    <th>Hasta</th>
+                    <th class="num">Días</th>
+                    <th class="num">Horas</th>
+                    <th>Oficina</th>
+                    <th>Año</th>
+                    <th>Resolución (M.E.C.C. y T.)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in cuadro.filas %}
+                <tr>
+                    <td class="nowrap">{% if r.disp_numero %}{{ r.disp_numero }}/{{ r.disp_anio }}{% else %}—{% endif %}</td>
+                    <td>{{ r.designacion.persona.apellido_nombre }}<span class="sub">DNI {{ r.designacion.persona.dni }}</span></td>
+                    <td>
+                        {{ r.designacion.nombre_materia }}
+                        {% if r.designacion.carrera %}<span class="sub">{{ r.designacion.carrera.nombre }}</span>{% endif %}
+                    </td>
+                    <td>{{ r.designacion.situacion_revista|default:"—" }}</td>
+                    <td>{{ r.marca }}</td>
+                    <td>
+                        {% if r.marca == "I" and not r.nro_formulario %}
+                            {% if r.injustificada %}No corresponde (injustificada){% else %}<span class="rojo-texto">Esperando el formulario</span>{% endif %}
+                        {% elif r.articulo %}
+                            {{ r.articulo.articulo }} - {{ r.articulo.tipo_licencia }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td>{{ r.cod_licencia|default:"—" }}</td>
+                    <td class="nowrap">{{ r.desde|date:"d/m/Y" }}</td>
+                    <td class="nowrap">{{ r.hasta|date:"d/m/Y" }}</td>
+                    <td class="num">{{ r.dias }}</td>
+                    <td class="num">{{ r.horas|floatformat:"-2" }}</td>
+                    <td>{{ r.oficina|default:"—" }}</td>
+                    <td>{{ r.anio_planilla|default:"—" }}</td>
+                    <td>{{ r.resolucion|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="10" class="num">Subtotal de horas afectadas</td>
+                    <td class="num">{{ cuadro.total_horas|floatformat:"-2" }}</td>
+                    <td colspan="3"></td>
+                </tr>
+            </tfoot>
+        </table>
+        {% else %}
+            <p class="vacio">No hay renglones de este cuadro en el mes.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+{% endfor %}
+
+{% endif %}
+
+<p class="pie">Sistema de Gestión de Asistencia y Licencias Docentes · {{ parametros.nombre_oficina }}</p>
+</body>
+</html>
