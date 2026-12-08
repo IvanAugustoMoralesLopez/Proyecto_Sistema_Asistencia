@@ -61,7 +61,8 @@ class CreadoPorTests(BaseAutoria):
         persona = Persona.objects.create(dni="30555666", apellido_nombre="PEREZ, Ana", creado_por=otro)
         creado_en = persona.creado_en
         self.client.post(reverse("personal:gestion_legajos"), {
-            "accion": "guardar_persona", "dni": "30555666", "apellido_nombre": "PEREZ, Ana María",
+            "accion": "guardar_persona", "persona_id_edicion": "30555666",
+            "dni": "30555666", "apellido_nombre": "PEREZ, Ana María",
             "activa": "on",
         })
         persona.refresh_from_db()
@@ -100,10 +101,14 @@ class CreadoPorTests(BaseAutoria):
 
 class LegajosEnLaBitacoraTests(BaseAutoria):
     def guardar(self, nombre):
-        return self.client.post(reverse("personal:gestion_legajos"), {
+        """Alta la primera vez; después edita el mismo legajo, como la pantalla."""
+        datos = {
             "accion": "guardar_persona", "dni": "30555666", "apellido_nombre": nombre, "activa": "on",
-        })
-
+        }
+        if Persona.objects.filter(pk="30555666").exists():
+            datos["persona_id_edicion"] = "30555666"
+        return self.client.post(reverse("personal:gestion_legajos"), datos)
+     
     def test_alta_y_modificacion_con_usuario(self):
         self.guardar("PEREZ, Ana")
         self.guardar("PEREZ, Ana María")
