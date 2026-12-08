@@ -89,7 +89,7 @@
         <form method="post" action="{% url 'personal:gestion_legajos' %}">
             {% csrf_token %}
             <input type="hidden" name="accion" value="guardar_persona">
-            {% if persona %}<input type="hidden" name="dni" value="{{ persona.dni }}">{% endif %}
+            {% if persona %}<input type="hidden" name="persona_id_edicion" value="{{ persona.dni }}">{% endif %}
             <fieldset class="border-0 p-0 m-0" {% if not puede_guardar_persona %}disabled{% endif %}>
             <div class="row g-3">
                 {% for field in persona_form %}
