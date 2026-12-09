@@ -327,6 +327,15 @@ class PersonaForm(forms.ModelForm):
             self.fields["dni"].disabled = True
             self.fields["dni"].help_text = "El DNI identifica el legajo y no se modifica."
 
+    def clean_dni(self):
+        dni = self.cleaned_data["dni"]
+        if not self.instance.pk and Persona.objects.filter(pk=dni).exists():
+            raise forms.ValidationError(
+                "Ya existe un legajo con este DNI. Busque y seleccione ese agente "
+                "para modificar sus datos."
+            )
+        return dni
+
     def clean(self):
         cleaned_data = super().clean()
         nombre_completo = (cleaned_data.get("apellido_nombre") or "").strip()
@@ -596,6 +605,22 @@ class NuevaDesignacionForm(DesignacionForm):
         label="Legajo del agente",
         widget=forms.HiddenInput(),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.is_bound or self.instance.pk or self.initial.get("unidad_educativa"):
+            return
+
+        unidad_resistencia = (
+            UnidadEducativa.objects.filter(
+                activa=True,
+                localidad_paraje__iexact="Resistencia",
+            )
+            .order_by("numero", "pk")
+            .first()
+        )
+        if unidad_resistencia:
+            self.initial["unidad_educativa"] = unidad_resistencia.pk
 
     def clean(self):
         cleaned_data = super().clean()

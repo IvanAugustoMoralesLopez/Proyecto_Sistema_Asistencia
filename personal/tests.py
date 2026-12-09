@@ -21,6 +21,7 @@ from .models import (
     HistorialDesignacion,
     Horario,
     ImportacionPersonalError,
+    UnidadEducativa,
 )
 from .forms import DesignacionForm, NuevaDesignacionForm, PersonaForm
 from .views import _procesar_csv, gestion_legajos
@@ -702,7 +703,59 @@ class DesignacionTests(TestCase):
                 "apellido_nombre": "Editado, Agente",
             },
         )
-        self.assertEqual(respuesta_edicion_no_autorizada.status_code, 403)
+        self.assertEqual(respuesta_edicion_no_autorizada.status_code, 200)
+        self.assertContains(respuesta_edicion_no_autorizada, "Ya existe un legajo con este DNI")
+        self.assertEqual(
+            Persona.objects.get(pk="30123460").apellido_nombre,
+            "Nuevo, Agente",
+        )
+
+    def test_legajo_seleccionado_se_edita_sin_confundirse_con_un_alta_duplicada(self):
+        usuario = get_user_model().objects.create_user(
+            username="personal-edit-selected-test",
+            password="test-password",
+        )
+        self.otorgar_permiso(usuario, "change_persona")
+        cliente = Client()
+        cliente.force_login(usuario)
+
+        respuesta_get = cliente.get(
+            reverse("personal:gestion_legajos"),
+            {"dni": self.persona.pk},
+        )
+        self.assertContains(
+            respuesta_get,
+            f'name="persona_id_edicion" value="{self.persona.pk}"',
+        )
+        respuesta_post = cliente.post(
+            reverse("personal:gestion_legajos"),
+            {
+                "accion": "guardar_persona",
+                "persona_id_edicion": self.persona.pk,
+                "apellido_nombre": "Nombre actualizado",
+                "sexo": "",
+                "fecha_nacimiento": "",
+                "estado_civil": "",
+                "nacionalidad": "",
+                "nro_dgi": "",
+                "nro_dgr": "",
+                "domicilio_calle": "",
+                "barrio": "",
+                "localidad": "",
+                "codigo_postal": "",
+                "provincia": "",
+                "telefono": "",
+                "email": "",
+                "activa": "on",
+            },
+        )
+
+        self.assertRedirects(
+            respuesta_post,
+            f"{reverse('personal:gestion_legajos')}?dni={self.persona.pk}",
+        )
+        self.persona.refresh_from_db()
+        self.assertEqual(self.persona.apellido_nombre, "Nombre actualizado")
 
     def test_planilla_muestra_designacion_guardada_y_links_de_creacion(self):
         Designacion.objects.create(
@@ -782,6 +835,34 @@ class DesignacionTests(TestCase):
         self.assertEqual(
             designacion.horarios.get(dia=Horario.Dia.LUNES).horas_catedra,
             2,
+        )
+
+    def test_nueva_designacion_selecciona_por_defecto_unidad_de_resistencia(self):
+        resistencia = UnidadEducativa.objects.create(
+            numero="UE-001",
+            descripcion="IESETyFP - Sede Resistencia",
+            localidad_paraje="Resistencia",
+        )
+        UnidadEducativa.objects.create(
+            numero="UE-002",
+            descripcion="IESETyFP - Sede Corrientes",
+            localidad_paraje="Corrientes",
+        )
+        usuario = get_user_model().objects.create_user(
+            username="designacion-resistencia-default",
+            password="test-password",
+        )
+        self.otorgar_permiso(usuario, "add_designacion")
+        cliente = Client()
+        cliente.force_login(usuario)
+
+        respuesta = cliente.get(reverse("personal:nueva_designacion"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(
+            respuesta,
+            f'<option value="{resistencia.pk}" selected>',
+            html=False,
         )
 
     def test_alta_de_designacion_no_requiere_permiso_de_cambio(self):

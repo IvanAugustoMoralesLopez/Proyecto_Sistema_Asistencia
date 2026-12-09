@@ -944,8 +944,19 @@ def gestion_legajos(request):
             return redirect(reverse("personal:gestion_legajos"))
 
         if accion == "guardar_persona":
-            dni = request.POST.get("dni", "").strip()
-            persona_existente = Persona.objects.filter(pk=dni).first()
+            persona_id_edicion = request.POST.get("persona_id_edicion", "").strip()
+            persona_existente = None
+            if persona_id_edicion:
+                persona_existente = Persona.objects.filter(
+                    pk=persona_id_edicion
+                ).first()
+                if persona_existente is None:
+                    messages.error(
+                        request,
+                        "El legajo que intenta modificar ya no existe. "
+                        "Busque nuevamente al agente.",
+                    )
+                    return redirect(reverse("personal:gestion_legajos"))
             permiso = (
                 "personal.change_persona"
                 if persona_existente
