@@ -63,7 +63,43 @@ def _motivo_de_omision(designacion, fecha):
     return None
 
 
-def _marcar_dia(licencia, designacion, fecha, marca, horas, usuario):
+def _papel_de_la_licencia(licencia, usuario):
+    """
+    RN-10: el N° de formulario de la licencia es el del papel ya recibido.
+    Si la licencia lo tiene, los días que marca no quedan esperando el
+    formulario en Recepción: nacen con el papel recibido. Sin número, quedan
+    pendientes hasta que se reciba (el papel es uno por pedido y se registra
+    una sola vez para toda la licencia).
+    """
+    numero = (licencia.nro_formulario or "").strip()
+
+    if not numero:
+        return None
+
+    return {
+        "nro_formulario": numero[:30],
+        "fecha_recepcion": timezone.localdate(),
+        "recepcionado_por": usuario,
+    }
+
+
+def _aplicar_papel(registro, papel):
+    """
+    Deja recibido el formulario de un día que lo estaba esperando. Uno ya
+    recibido o en trámite conserva lo suyo.
+    """
+    Justificacion = RegistroAsistencia.EstadoJustificacion
+
+    if papel is None or registro.estado_justificacion != Justificacion.INJUSTIFICADA:
+        return
+
+    registro.estado_justificacion = Justificacion.JUSTIFICADA
+    registro.nro_formulario = papel["nro_formulario"]
+    registro.fecha_recepcion = papel["fecha_recepcion"]
+    registro.recepcionado_por = papel["recepcionado_por"]
+
+
+def _marcar_dia(licencia, designacion, fecha, marca, horas, usuario, papel=None):
     """Crea o actualiza el registro de la fecha. No duplica ni repite."""
     registro = (
         RegistroAsistencia.objects.select_for_update()
@@ -83,6 +119,7 @@ def _marcar_dia(licencia, designacion, fecha, marca, horas, usuario):
             actualizado_por=usuario,
         )
         _ajustar_justificacion(registro)
+        _aplicar_papel(registro, papel)
         registro.save()
         EventoAsistencia.objects.create(
             asistencia=registro,
@@ -104,6 +141,7 @@ def _marcar_dia(licencia, designacion, fecha, marca, horas, usuario):
     registro.estado_registro = RegistroAsistencia.Estado.BORRADOR
     registro.actualizado_por = usuario
     _ajustar_justificacion(registro)
+    _aplicar_papel(registro, papel)
 
     despues = _datos_registro(registro)
     if antes == despues:
@@ -187,6 +225,7 @@ def marcar_licencia(licencia, usuario=None):
             "no se pudo marcar la licencia."
         )
 
+    papel = _papel_de_la_licencia(licencia, usuario)
     fecha = licencia.desde
 
     while fecha <= hasta:
@@ -202,7 +241,7 @@ def marcar_licencia(licencia, usuario=None):
             # Dos decimales, como se guarda en la base: asi comparar con
             # un registro ya marcado no da una diferencia falsa.
             horas = Decimal(horas).quantize(Decimal("0.01"))
-            _marcar_dia(licencia, designacion, fecha, marca, horas, usuario)
+            _marcar_dia(licencia, designacion, fecha, marca, horas, usuario, papel)
             resumen["marcados"].append(fecha)
 
         fecha += timedelta(days=1)

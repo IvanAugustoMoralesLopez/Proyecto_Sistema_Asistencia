@@ -28,6 +28,45 @@
             </div>
         </div>
 
+        {% if registro.licencia %}
+            {# RN-10: licencia cargada en Licencias › Nueva licencia. #}
+            <div class="alert alert-info">
+                <strong>Licencia cargada:</strong>
+                art. {{ registro.licencia.articulo.articulo }} ·
+                {{ registro.licencia.articulo.tipo_licencia }}
+                ({{ registro.licencia.articulo.cod_licencia }}),
+                del {{ registro.licencia.desde|date:"d/m/Y" }}
+                {% if registro.licencia.hasta %}al {{ registro.licencia.hasta|date:"d/m/Y" }}{% else %}en adelante{% endif %}.
+                {% if otros_del_pedido %}
+                    El formulario es uno solo para toda la licencia: vale también
+                    para sus otros {{ otros_del_pedido }} día{{ otros_del_pedido|pluralize }}
+                    de clase en el mismo estado.
+                {% endif %}
+                {% if perms.licencias.view_licenciaotorgada %}
+                    <a href="{% url 'licencias:detalle_licencia' registro.licencia.pk %}">Ver la licencia</a>
+                {% endif %}
+            </div>
+        {% elif licencia_sin_cargar %}
+            {# RN-07: marcado como licencia, pero la licencia no está cargada. #}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+                <span>
+                    Este día está marcado como licencia ({{ registro.marca.codigo }}),
+                    pero la licencia todavía no está cargada.
+                    {% if not perms.licencias.add_licenciaotorgada %}
+                        Hay que cargarla en Licencias › Nueva licencia.
+                    {% elif puede_recepcionar %}
+                        Al guardar el formulario se abre Nueva licencia con el
+                        docente y el día ya completos.
+                    {% endif %}
+                </span>
+                {% if perms.licencias.add_licenciaotorgada and not puede_recepcionar %}
+                    <a class="btn btn-sm btn-primary" href="{{ url_nueva_licencia }}">
+                        Cargar la licencia →
+                    </a>
+                {% endif %}
+            </div>
+        {% endif %}
+
         <div class="card">
             <div class="card-body">
                 {% if puede_recepcionar %}
@@ -56,6 +95,8 @@
 
                         <div class="d-flex flex-wrap gap-2 pt-2">
                             <button class="btn btn-primario asis-accion-principal" type="submit"
+                                    id="asis-guardar-certificado"
+                                    data-licencia-sin-cargar="{{ licencia_sin_cargar|yesno:'1,0' }}"
                                     data-texto-espera="Guardando...">
                                 Guardar
                             </button>
@@ -63,9 +104,14 @@
                                href="{% url 'asistencia:recepcion_formularios' %}">Cancelar</a>
                         </div>
                     </form>
-                {% else %}
+                {% elif registro.estado_justificacion == "JUSTIFICADA" %}
                     <p class="mb-0 text-secondary">
                         Esta falta ya está justificada: no admite más cambios.
+                    </p>
+                {% else %}
+                    <p class="mb-0 text-secondary">
+                        Este registro no es una falta ({{ registro.marca.etiqueta }}):
+                        no lleva formulario.
                     </p>
                 {% endif %}
             </div>
@@ -77,4 +123,32 @@
 {% block extra_js %}
 {{ block.super }}
 {% include "asistencias/includes/ux_mejoras.html" %}
+{% if puede_recepcionar and perms.licencias.add_licenciaotorgada %}
+<script>
+(function () {
+    /* Si el formulario es de una licencia, al guardar se abre Nueva licencia:
+       el botón lo anticipa. Rechazar el formulario no abre nada. */
+    var boton = document.getElementById('asis-guardar-certificado');
+    if (!boton) { return; }
+
+    var marca = document.getElementById('id_nueva_marca');
+    var estado = document.getElementById('id_estado_justificacion');
+    var textoNormal = boton.textContent.trim();
+
+    function actualizar() {
+        var esLicencia = marca
+            ? (marca.value === 'LIC' || marca.value === 'LT')
+            : boton.dataset.licenciaSinCargar === '1';
+        var rechaza = estado && estado.value === 'INJUSTIFICADA';
+        boton.textContent = (esLicencia && !rechaza)
+            ? 'Guardar y cargar la licencia →'
+            : textoNormal;
+    }
+
+    if (marca) { marca.addEventListener('change', actualizar); }
+    if (estado) { estado.addEventListener('change', actualizar); }
+    actualizar();
+})();
+</script>
+{% endif %}
 {% endblock %}

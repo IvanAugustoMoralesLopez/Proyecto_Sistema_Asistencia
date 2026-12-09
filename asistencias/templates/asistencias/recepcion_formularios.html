@@ -16,6 +16,8 @@
             </h1>
             <p class="encabezado-planilla__subtitulo">
                 Cargá acá el certificado que trae el docente para justificar una falta.
+                Las licencias cargadas en Licencias › Nueva licencia sin el N° de
+                formulario también esperan acá su papel.
             </p>
         </div>
 
@@ -89,6 +91,18 @@
                     <td data-rotulo="Falta">
                         <div class="asis-principal">{{ registro.marca.etiqueta }}</div>
                         <div class="asis-apoyo">{{ registro.horas_inasistidas|floatformat:"-2" }} hs sin cubrir</div>
+                        {% if registro.licencia %}
+                            {# RN-10: cargada en Licencias › Nueva licencia. #}
+                            <div class="asis-apoyo">
+                                {% if perms.licencias.view_licenciaotorgada %}
+                                    <a href="{% url 'licencias:detalle_licencia' registro.licencia.pk %}">Licencia cargada · art. {{ registro.licencia.articulo.articulo }} ({{ registro.licencia.articulo.cod_licencia }})</a>
+                                {% else %}
+                                    Licencia cargada · art. {{ registro.licencia.articulo.articulo }} ({{ registro.licencia.articulo.cod_licencia }})
+                                {% endif %}
+                            </div>
+                        {% elif registro.url_nueva_licencia %}
+                            <div class="asis-apoyo text-warning-emphasis">Licencia sin cargar</div>
+                        {% endif %}
                     </td>
 
                     <td data-rotulo="Certificado">
@@ -115,6 +129,12 @@
                             <a class="btn btn-sm btn-outline-success"
                                href="{% url 'asistencia:recepcionar_formulario' registro.pk %}">
                                 Cargar el certificado
+                            </a>
+                        {% endif %}
+                        {% if registro.url_nueva_licencia and perms.licencias.add_licenciaotorgada %}
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="{{ registro.url_nueva_licencia }}">
+                                Cargar la licencia
                             </a>
                         {% endif %}
                     </td>
