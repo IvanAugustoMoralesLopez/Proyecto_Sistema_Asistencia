@@ -419,7 +419,9 @@ class RecepcionFormularioForm(forms.Form):
         ],
         help_text=(
             "La marca cambia en todas las materias del docente ese día. "
-            "El artículo se elige después, en la planilla mensual."
+            "Si es una licencia (LIC o LT), al guardar se abre Nueva licencia "
+            "con el docente y el día ya completos, para elegir el motivo y "
+            "hasta cuándo."
         ),
     )
     motivo = forms.CharField(

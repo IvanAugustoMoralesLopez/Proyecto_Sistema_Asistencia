@@ -825,6 +825,8 @@ def nueva_licencia(request):
             "disp_oficina": oficina,
             "disp_tipo": DISPOSICION_TIPO,
             "articulo": articulo.pk if articulo else None,
+            # Desde Recepción de formularios llega el N° del papel recibido.
+            "nro_formulario": (datos.get("nro_formulario") or "").strip(),
         }
         form = LicenciaDocenteForm(initial=inicial, materias=materias)
 

@@ -4,6 +4,7 @@ Recepción del formulario en papel (RF-09) y validación de registros.
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from ..models import EventoAsistencia, MarcaAsistencia, RegistroAsistencia
@@ -33,6 +34,37 @@ TRANSICIONES_JUSTIFICACION = {
 }
 
 
+def registros_del_pedido(registro):
+    """
+    Los otros registros de la misma licencia que esperan el mismo papel.
+
+    RN-10: el formulario en papel es uno solo por pedido de licencia. La
+    licencia por docente guarda una licencia por materia, unidas por el
+    `grupo`; una cargada por materia no tiene grupo y es su propio pedido.
+    Solo cuentan los que están en el mismo estado del formulario que
+    `registro` (los ya recibidos o rechazados no se tocan). Sin licencia
+    vinculada no hay pedido: devuelve una consulta vacía.
+    """
+    if registro.licencia_id is None:
+        return RegistroAsistencia.objects.none()
+
+    licencia = registro.licencia
+    del_pedido = (
+        Q(licencia__grupo=licencia.grupo)
+        if licencia.grupo
+        else Q(licencia_id=licencia.pk)
+    )
+
+    return (
+        RegistroAsistencia.objects.filter(
+            del_pedido,
+            estado_justificacion=registro.estado_justificacion,
+        )
+        .exclude(pk=registro.pk)
+        .order_by("fecha", "designacion_id")
+    )
+
+
 @transaction.atomic
 def recepcionar_formulario(
     *,
@@ -54,6 +86,14 @@ def recepcionar_formulario(
     inasistencia (I) y pasa a la marca que corresponde al formulario. RF-07:
     como la novedad es una por agente y jornada, el cambio alcanza también a
     las otras materias del docente que ese día tenían la misma inasistencia.
+
+    RN-10: si el registro ya tiene una licencia cargada (Licencias › Nueva
+    licencia), el papel es uno por pedido: el cambio alcanza a todos los días
+    y materias de esa licencia que esperaban el mismo formulario, salvo los
+    de un período ya cerrado, que no se tocan.
+
+    Devuelve el registro, con `afectados` (cuántos registros cambiaron) y
+    `omitidos` (fechas de período cerrado que quedaron como estaban).
     """
     _exigir_permiso(
         usuario,
@@ -161,6 +201,29 @@ def recepcionar_formulario(
             .exclude(pk=registro.pk)
         )
 
+    # La marca del formulario cambia solo en ese día (RF-07); los otros días
+    # de la licencia ya tienen la suya.
+    del_dia = {afectado.pk for afectado in afectados}
+    omitidos = []
+
+    if registro.licencia_id is not None:
+        # RN-10: el mismo papel vale para todo el pedido de licencia.
+        for otro in (
+            registros_del_pedido(registro)
+            .select_for_update()
+            .select_related("marca")
+        ):
+            if otro.pk in del_dia:
+                continue
+
+            try:
+                _validar_periodo_abierto(otro.fecha)
+            except ValidationError:
+                omitidos.append(otro.fecha)
+                continue
+
+            afectados.append(otro)
+
     for afectado in afectados:
         antes = _datos_registro(afectado)
 
@@ -171,7 +234,7 @@ def recepcionar_formulario(
             usuario if nuevo_estado != Justificacion.INJUSTIFICADA else None
         )
 
-        if marca_nueva is not None:
+        if marca_nueva is not None and afectado.pk in del_dia:
             afectado.marca = marca_nueva
             if marca_nueva.requiere_observacion and not afectado.observaciones.strip():
                 afectado.observaciones = (
@@ -192,6 +255,8 @@ def recepcionar_formulario(
             despues=_datos_registro(afectado),
         )
 
+    registro.afectados = len(afectados)
+    registro.omitidos = sorted(set(omitidos))
     return registro
 
 
