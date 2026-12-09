@@ -53,9 +53,12 @@ Si el servicio de MariaDB está apagado, iniciarlo (en Windows: `net start Maria
 CREATE DATABASE asistencia CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'asistencia'@'localhost' IDENTIFIED BY 'elegí_una_clave';
 GRANT ALL PRIVILEGES ON asistencia.* TO 'asistencia'@'localhost';
+GRANT ALL PRIVILEGES ON test_asistencia.* TO 'asistencia'@'localhost';
 FLUSH PRIVILEGES;
 SHOW VARIABLES LIKE 'port';
 ```
+
+El segundo `GRANT` es para las pruebas automáticas: `python manage.py test` crea y borra su propia base, `test_asistencia`, y sin ese permiso falla con «Access denied».
 
 El último comando muestra el puerto que usa tu servidor. Este proyecto está pensado para el puerto **3307**, que se elige al instalar MariaDB (el puerto por defecto del instalador es 3306). Lo necesitás en el paso siguiente.
 
@@ -92,9 +95,11 @@ python manage.py sincronizar_roles
 python manage.py cargar_nomenclador
 ```
 
-`migrate` crea las tablas, las marcas de asistencia y los tres roles. Las marcas siguen el Documento de Requerimientos v2.0: **P = Permiso, I = Inasistencia, LIC = Licencia médica o especial, LT = Largo tratamiento, PR = Presente**. Si tu base ya tenía registros con el significado anterior (P = Presente, PR = Presente retirado), la migración `asistencias 0011` los convierte solos: los P pasan a PR y los PR pasan a I con una nota en las observaciones. También crea el catálogo de tipos de instrumento legal (Resolución y Disposición). `sincronizar_roles` deja los permisos de cada rol al día.
+`migrate` crea las tablas, las marcas de asistencia y los tres roles. Las marcas siguen el Documento de Requerimientos v2.0: **P = Permiso, I = Inasistencia, LIC = Licencia médica o especial, LT = Largo tratamiento, PR = Presente**. Si tu base ya tenía registros con el significado anterior (P = Presente, PR = Presente retirado), la migración `asistencias 0011` los convierte solos: los P pasan a PR y los PR pasan a I con una nota en las observaciones. También crea el catálogo de tipos de instrumento legal (Resolución y Disposición). `sincronizar_roles` deja los permisos de cada rol como están definidos en `reportes/roles.py` (pisa los cambios hechos a mano en esos grupos).
 
-`cargar_nomenclador` carga los 148 artículos del Nomenclador de Licencias oficial (`licencias/data/nomenclador.csv`): sin este paso, el selector de artículos de la planilla mensual queda vacío o con artículos de prueba. Se puede correr las veces que haga falta (crea los códigos nuevos y actualiza los que cambiaron); con `--dry-run` muestra qué haría sin guardar nada. Los topes que se cambiaron a mano en **Topes de licencia** no se tocan; `--restablecer-topes` los vuelve al valor oficial.
+`cargar_nomenclador` carga los 148 artículos del Nomenclador de Licencias oficial (`licencias/data/nomenclador.csv`): sin este paso, el selector de artículos de la planilla mensual queda vacío o con artículos de prueba. Se puede correr las veces que haga falta (crea los códigos nuevos y actualiza los que cambiaron); con `--dry-run` muestra qué haría sin guardar nada. Los topes que se cambiaron a mano en **Topes de licencia** no se tocan; `--restablecer-topes` los vuelve al valor oficial. Si la base tiene licencias cargadas con los artículos de prueba (T-14, T-15, T-20, T-22, T-25), `--reemplazar-inventados` muestra cómo pasarían a los del nomenclador y `--reemplazar-inventados --confirmar` lo aplica.
+
+**Después de actualizar el proyecto** (`git pull` o un comprimido nuevo), volvé a correr `python manage.py migrate`. Si no, las pantallas fallan con errores como «Unknown column … creado_por_id» porque la base quedó con las tablas viejas. `python manage.py showmigrations` muestra con `[ ]` las migraciones que faltan aplicar.
 
 ### 6. Cargar datos de prueba (opcional)
 
@@ -110,16 +115,19 @@ La carpeta `demo/` trae una planilla de personal ficticia para probar la importa
 
 1. Si vas a usar `datos_prueba.sql`, cargalo primero (necesita una base sin datos).
 2. Ejecutá `demo/catalogos_planilla.sql` como script sobre la base: crea las carreras y materias que usa la planilla. Usa `INSERT IGNORE`, así que no duplica las que ya existen.
-3. En **Legajos → Importar CSV**, elegí `demo/planilla_personal_ficticia.csv` y tocá *Validar archivo*: muestra las filas válidas y las rechazadas sin guardar nada. Recién *Confirmar e importar* guarda.
+3. En **Personal → Importar CSV**, elegí `demo/planilla_personal_ficticia.csv` y tocá *Validar archivo*: muestra las filas válidas y las rechazadas sin guardar nada. Recién *Confirmar e importar* guarda.
 
 ### 7. Uso mensual (cuadros IL-01 / IL-02)
 
-1. Todos los días se carga la asistencia en **Cargar asistencia** (planilla rápida): una fila por docente con su marca (PR, P, I, LIC o LT). Una falta sin papel o una licencia avisada sin cargar queda como pendiente, con aviso al día hábil siguiente.
-2. Cuando llega el formulario en papel, en **Recepción de formularios** la inasistencia pasa a LIC, LT o P. Las licencias se cargan en **Nueva licencia**, una vez por docente: el sistema detecta sus materias y marca solo los días en la asistencia. Una licencia sin fecha de fin se marca hasta hoy.
-3. A fin de mes, en **Planilla mensual IL-01 / IL-02**, *Procesar el mes* arma un renglón por docente, período y materia, con las horas afectadas.
-4. Se elige el artículo de cada renglón (solo los de su situación de revista) y se guarda: el renglón pasa a IL-01 o IL-02.
-5. En **Disposiciones del mes a emitir** se revisa la vista previa y se emite (RF-16): cada docente y período recibe un número correlativo, en orden alfabético. La pantalla explica qué se numera y qué no, y antes de confirmar muestra un resumen. Hasta ese momento, las licencias figuran como «Pendiente de numerar». Las licencias sin fecha de fin aparecen en un cuadro propio de la planilla y en **Alertas**.
-6. Con el número asignado se imprime el **Formulario DL-01** de cada disposición, desde *Disposiciones del mes* o desde el detalle de la licencia. El firmado se sube en PDF con el botón **Formulario DL-01** de *Licencias otorgadas*.
+1. Todos los días se carga la asistencia en **Cargar asistencia** (planilla rápida): una fila por docente con su marca (PR, P, I, LIC o LT), que se reparte entre sus materias del día. Una falta sin papel o una licencia avisada sin cargar queda en **Pendientes**: el día hábil siguiente aparece el aviso y al segundo día hábil vence; mientras haya pendientes vencidos sin responder no se puede cerrar la jornada ni el mes.
+2. Cuando llega el formulario en papel, en **Recepción de formularios** se registra y la inasistencia pasa a LIC, LT o P. Si es una licencia que todavía no está cargada, al guardar se abre **Nueva licencia** con el docente, el día y el N° de formulario ya completos; al guardarla se vuelve a Recepción.
+3. Las licencias se cargan en **Nueva licencia**, una vez por docente: el sistema detecta sus materias y marca solo los días en la asistencia. Una licencia sin fecha de fin se marca hasta hoy. Si se carga sin el N° de formulario, sus días esperan el papel en **Recepción de formularios** (marcados como «Licencia cargada»); el papel es uno por pedido y al recibirlo se registra en todos los días y materias de la licencia. Si se carga con el número, sus días ya quedan justificados. Desde el detalle de la licencia se puede **prorrogar** o **cortar antes** (el docente volvió a trabajar).
+4. A fin de mes, en **Planilla mensual IL-01 / IL-02**, *Procesar el mes* arma un renglón por docente, período y materia, con las horas afectadas. Arriba, un recuadro rojo lista las faltas que todavía esperan el formulario, con botones para recibirlo o cargar la licencia. La planilla se exporta con *Exportar CSV* y se imprime o guarda en PDF con *Imprimir / PDF*.
+5. Se elige el artículo de cada renglón (solo los de su situación de revista) y se guarda: el renglón pasa a IL-01 o IL-02.
+6. En **Disposiciones del mes a emitir** se revisa la vista previa y se emite (RF-16): cada docente y período recibe un número correlativo, en orden alfabético. La pantalla explica qué se numera y qué no, y antes de confirmar muestra un resumen. Hasta ese momento, las licencias figuran como «Pendiente de numerar». Las licencias sin fecha de fin aparecen en un cuadro propio de la planilla y en **Alertas**.
+7. Con el número asignado se imprime el **Formulario DL-01** de cada disposición, desde *Disposiciones del mes* o desde el detalle de la licencia. El firmado se sube en PDF con el botón **Formulario DL-01** de *Licencias otorgadas*.
+
+Los registros se validan en **Historial** (uno por uno o varios a la vez) y cada jornada se cierra desde **Asistencia diaria** (*Cerrar jornada*). El mes se cierra en **Cierres** (*Cerrar un mes*): no se puede con registros sin validar ni con pendientes vencidos, y un mes cerrado ya no admite cambios. Para corregirlo se usa *Reabrir*, con un motivo que queda registrado.
 
 En **Topes de licencia** se ve cuántos días usó y le quedan a cada docente en cada artículo, y se cambia el tope de los artículos. Cuentan las licencias y también lo imputado en la planilla mensual, en días hábiles o corridos según el artículo. El mes en que empieza el ciclo se elige en **Parámetros**.
 
@@ -133,6 +141,16 @@ python manage.py runserver
 ```
 
 Abrí http://127.0.0.1:8000/ e ingresá con alguno de los usuarios de prueba. Si no cargaste los datos de prueba, creá un administrador con `python manage.py createsuperuser`.
+
+## Tareas programadas y otros comandos
+
+| Comando | Para qué sirve | Cuándo |
+|---|---|---|
+| `python manage.py cerrar_designaciones_vencidas` | Da de baja las designaciones cuya fecha *Hasta* ya pasó y registra el cese en el historial. | Una vez por día (Programador de tareas de Windows o `cron`). No corre solo. |
+| `python manage.py purgar_sesiones` | Borra las sesiones de edición inactivas con más de 30 días (`--dias N` para cambiar el plazo). | De vez en cuando, para no acumular datos. |
+| `python manage.py emitir_disposiciones <año> <mes>` | Emite las disposiciones del mes, igual que el botón de la planilla mensual. El mes tiene que estar procesado. | Opcional: lo normal es emitir desde la pantalla. |
+
+Los PDF que se suben (formularios DL-01 firmados y resoluciones) se guardan en la carpeta `media/`, que no se sube a git: incluila en las copias de seguridad junto con la base.
 
 ## Usuarios de prueba
 
@@ -152,6 +170,8 @@ Los tres roles tienen los mismos permisos (los de Subsecretaría). Se definen en
 python manage.py test
 ```
 
+Corren sobre MariaDB, en una base aparte (`test_asistencia`) que se crea y se borra sola: tus datos no se tocan, pero el usuario de la base necesita el permiso del paso 3. Para probar una sola app: `python manage.py test asistencias` (o `personal`, `licencias`, `reportes`).
+
 Tienen que pasar todos antes de integrar cambios a `main`.
 
 ## Estructura
@@ -159,12 +179,13 @@ Tienen que pasar todos antes de integrar cambios a `main`.
 ```
 config/       configuración de Django (settings, urls)
 personal/     legajos, designaciones, catálogos, importación CSV
-asistencias/  registro diario, planilla rápida, cierres, calendario escolar
-licencias/    licencias otorgadas, planilla mensual IL-01/IL-02, disposiciones
+asistencias/  asistencia diaria, planilla rápida, pendientes, recepción de formularios, cierres, calendario escolar
+licencias/    licencias otorgadas, nueva licencia, topes, planilla mensual IL-01/IL-02, disposiciones, DL-01
 reportes/     consultas, alertas, bitácora, usuarios, parámetros, roles
-templates/    base.html y páginas compartidas (403, 404, 500)
-static/       estilos propios (static/css) 
+templates/    base.html, ingreso y páginas compartidas (403, 404, 500)
+static/       estilos propios (static/css) e imágenes (static/img)
 demo/         planilla de personal ficticia (CSV) y sus catálogos (SQL)
+media/        PDF subidos (DL-01 firmados y resoluciones); se crea sola y no se sube a git
 ```
 
 ## Equipo
