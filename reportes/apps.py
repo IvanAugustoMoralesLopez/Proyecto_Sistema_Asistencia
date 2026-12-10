@@ -5,4 +5,6 @@ class ReportesConfig(AppConfig):
     name = 'reportes'
 
     def ready(self):
-        from . import signals  # noqa: F401
+        from . import masivas, signals  # noqa: F401
+
+        masivas.instalar()

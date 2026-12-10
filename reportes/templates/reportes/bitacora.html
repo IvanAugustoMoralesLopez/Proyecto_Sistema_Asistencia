@@ -51,6 +51,7 @@
             <tr>
                 <th>Fecha y hora</th>
                 <th>Usuario</th>
+                <th>Desde</th>
                 <th>Acción</th>
                 <th>Registro afectado</th>
                 <th>Motivo</th>
@@ -62,8 +63,9 @@
                 <tr>
                     <td class="text-nowrap">{{ evento.creado_en|date:"d/m/Y H:i:s" }}</td>
                     <td>{{ evento.usuario|default:"—" }}</td>
+                    <td class="small text-secondary">{% if evento.detalle.ip %}{{ evento.detalle.ip }}{% elif evento.detalle.origen %}{{ evento.detalle.origen }}{% else %}—{% endif %}</td>
                     <td>
-                        <span class="badge {% if evento.accion == 'CREAR' or evento.accion == 'LICENCIA_ALTA' or evento.accion == 'CATALOGO_ALTA' or evento.accion == 'LEGAJO_ALTA' or evento.accion == 'USUARIO_ALTA' %}text-bg-success{% elif evento.accion == 'LICENCIA_BAJA' or evento.accion == 'CATALOGO_BAJA' or evento.accion == 'LEGAJO_BAJA' %}text-bg-danger{% elif evento.accion == 'EDITAR' or evento.accion == 'LICENCIA_EDITAR' or evento.accion == 'CATALOGO_EDITAR' or evento.accion == 'LEGAJO_EDITAR' or evento.accion == 'USUARIO_EDITAR' or evento.accion == 'PARAMETROS' or evento.accion == 'REABRIR' %}text-bg-warning{% elif evento.accion == 'IMPORTACION' %}text-bg-info{% elif evento.accion == 'VALIDAR' or evento.accion == 'RECEPCIONAR' %}text-bg-primary{% else %}text-bg-secondary{% endif %}">
+                        <span class="badge {% if evento.accion == 'CREAR' or evento.accion == 'LICENCIA_ALTA' or evento.accion == 'CATALOGO_ALTA' or evento.accion == 'LEGAJO_ALTA' or evento.accion == 'USUARIO_ALTA' %}text-bg-success{% elif evento.accion == 'LICENCIA_BAJA' or evento.accion == 'CATALOGO_BAJA' or evento.accion == 'LEGAJO_BAJA' %}text-bg-danger{% elif evento.accion == 'EDITAR' or evento.accion == 'LICENCIA_EDITAR' or evento.accion == 'CATALOGO_EDITAR' or evento.accion == 'LEGAJO_EDITAR' or evento.accion == 'USUARIO_EDITAR' or evento.accion == 'PARAMETROS' or evento.accion == 'REABRIR' %}text-bg-warning{% elif evento.accion == 'REGISTRO_ALTA' or evento.accion == 'LOGIN' %}text-bg-success{% elif evento.accion == 'REGISTRO_BAJA' or evento.accion == 'LOGIN_FALLIDO' or evento.accion == 'ACCESO_DENEGADO' or evento.accion == 'ERROR_SISTEMA' %}text-bg-danger{% elif evento.accion == 'REGISTRO_EDITAR' or evento.accion == 'CAMBIO_MASIVO' or evento.accion == 'CAMBIO_PASSWORD' or evento.accion == 'CAMBIO_ROLES' %}text-bg-warning{% elif evento.accion == 'EXPORTACION' %}text-bg-dark{% elif evento.accion == 'IMPORTACION' %}text-bg-info{% elif evento.accion == 'VALIDAR' or evento.accion == 'RECEPCIONAR' %}text-bg-primary{% else %}text-bg-secondary{% endif %}">
                             {{ evento.accion_texto }}
                         </span>
                     </td>
@@ -96,7 +98,7 @@
                 </tr>
             {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center text-muted py-4">
+                    <td colspan="7" class="text-center text-muted py-4">
                         No hay eventos para los filtros elegidos.
                     </td>
                 </tr>

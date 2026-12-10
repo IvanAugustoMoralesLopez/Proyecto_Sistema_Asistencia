@@ -88,6 +88,12 @@ class FiltroBitacoraForm(forms.Form):
         widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
     )
 
+    incluir_consultas = forms.BooleanField(
+        label="Incluir pantallas consultadas",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Solo usuarios que registraron algún evento.

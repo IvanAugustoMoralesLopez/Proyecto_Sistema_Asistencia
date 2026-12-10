@@ -83,3 +83,35 @@ class ParametroSistema(models.Model):
 
     def __str__(self):
         return f"Oficina {self.codigo_oficina} - {self.nombre_oficina} ({self.ciclo_lectivo})"
+
+
+class DetalleEvento(models.Model):
+    """
+    De dónde vino cada evento de la bitácora (RF-20): IP, navegador, ruta y
+    comando. Vive en reportes para no tocar el modelo de asistencias; cada
+    evento tiene como mucho un detalle. Igual que el evento, no se edita ni
+    se borra (ver signals.py).
+    """
+
+    evento = models.OneToOneField(
+        "asistencias.EventoAsistencia",
+        # DO_NOTHING y no PROTECT: borrar un evento lo corta la señal con
+        # BitacoraInalterable, que es el mensaje correcto.
+        on_delete=models.DO_NOTHING,
+        related_name="detalle",
+    )
+    ip = models.CharField(max_length=45, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+    metodo = models.CharField(max_length=10, blank=True)
+    ruta = models.CharField(max_length=300, blank=True)
+    estado_http = models.PositiveSmallIntegerField(null=True, blank=True)
+    origen = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="«web», o el comando de manage.py si no hubo petición.",
+    )
+
+    class Meta:
+        db_table = "reportes_detalle_evento"
+        verbose_name = "Detalle de evento"
+        verbose_name_plural = "Detalles de eventos"

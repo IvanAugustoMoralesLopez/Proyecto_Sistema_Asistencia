@@ -35,7 +35,13 @@ def buscar_eventos(filtros=None):
         "asistencia__designacion__persona",
         "cierre",
         "cierre_diario",
+        "detalle",
     ).order_by("-creado_en", "-pk")
+
+    # Las pantallas consultadas (PETICION) son lo más numeroso y tapan los
+    # cambios reales: solo se listan si se pide esa acción o se tilda la opción.
+    if not filtros.get("incluir_consultas") and not filtros.get("accion"):
+        eventos = eventos.exclude(accion__in=AccionesReportes.SOLO_LECTURA)
 
     if filtros.get("usuario"):
         eventos = eventos.filter(usuario=filtros["usuario"])
@@ -74,6 +80,13 @@ _OBJETIVO_FIJO = {
     _A.LEGAJO_ALTA: "Legajo",
     _A.LEGAJO_EDITAR: "Legajo",
     _A.LEGAJO_BAJA: "Legajo",
+    _A.CAMBIO_PASSWORD: "Contraseña de usuario",
+}
+# Eventos cuyo «registro afectado» es lo que dice el motivo.
+_OBJETIVO_EN_MOTIVO = {
+    _A.REGISTRO_ALTA, _A.REGISTRO_EDITAR, _A.REGISTRO_BAJA, _A.CAMBIO_MASIVO,
+    _A.CAMBIO_ROLES, _A.LOGIN, _A.LOGIN_FALLIDO, _A.LOGOUT, _A.ACCESO_DENEGADO,
+    _A.EXPORTACION, _A.PETICION, _A.ERROR_SISTEMA,
 }
 
 
@@ -91,6 +104,8 @@ def describir_objetivo(evento):
         return "Parámetros del sistema"
     if evento.accion in _OBJETIVO_FIJO:
         return _OBJETIVO_FIJO[evento.accion]
+    if evento.accion in _OBJETIVO_EN_MOTIVO:
+        return evento.motivo.split(" — ")[0].split(" → ")[0] or "—"
     if evento.accion in (
         EventoAsistencia.Accion.USUARIO_ALTA,
         EventoAsistencia.Accion.USUARIO_EDITAR,
