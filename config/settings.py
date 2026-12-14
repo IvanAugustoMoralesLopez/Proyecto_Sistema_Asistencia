@@ -49,6 +49,11 @@ CSRF_TRUSTED_ORIGINS = [
     for origen in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
     if origen.strip()
 ]
+# Con DJANGO_HTTPS=1 (puesta en marcha detrás de tailscale serve), las cookies de
+# sesión y de CSRF solo viajan por HTTPS. En desarrollo (runserver por http) queda apagado.
+USAR_HTTPS = os.environ.get('DJANGO_HTTPS', '0').strip().lower() in ('1', 'true', 'si', 'sí')
+SESSION_COOKIE_SECURE = USAR_HTTPS
+CSRF_COOKIE_SECURE = USAR_HTTPS
 
 
 # Application definition
