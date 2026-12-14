@@ -9,7 +9,10 @@ python-dotenv>=1.0,<2.0
 mysqlclient>=2.2.7,<3.0
 
 # Servir archivos estáticos (CSS, imágenes) con DEBUG=0
-whitenoise>=6.7,<7.0
+whitenoise>=6.7,<7.0 
+
+# Servidor para la puesta en marcha (reemplaza a runserver)
+waitress>=3.0,<4.0
 
 # Herramientas para pruebas automatizadas
 pytest>=8.3,<10.0
