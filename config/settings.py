@@ -64,6 +64,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -148,6 +149,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# Carpeta donde collectstatic junta los estáticos para servirlos con WhiteNoise
+# (no se sube a git; se genera con: python manage.py collectstatic).
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Archivos subidos (resoluciones adjuntas, RF-16). No se define MEDIA_URL a
 # propósito: los archivos no se sirven públicamente, solo por una vista con permiso.
