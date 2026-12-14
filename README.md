@@ -79,6 +79,8 @@ DB_PORT=3307
 DJANGO_DEBUG=1
 DJANGO_SECRET_KEY=
 DJANGO_ALLOWED_HOSTS=
+DJANGO_CSRF_TRUSTED_ORIGINS=
+DJANGO_HTTPS=
 ```
 
 `DJANGO_DEBUG=1` es para desarrollo. Para la puesta en marcha poné `DJANGO_DEBUG=0`, una `DJANGO_SECRET_KEY` propia y el nombre del servidor en `DJANGO_ALLOWED_HOSTS`.
@@ -141,6 +143,33 @@ python manage.py runserver
 ```
 
 Abrí http://127.0.0.1:8000/ e ingresá con alguno de los usuarios de prueba. Si no cargaste los datos de prueba, creá un administrador con `python manage.py createsuperuser`.
+
+### 9. Puesta en marcha con Tailscale (uso real)
+
+Para que el sistema se use de verdad sin publicarlo en internet, corre en una compu del instituto y las operadoras entran por una red privada de [Tailscale](https://tailscale.com). Fuera de esa red, el sistema no es visible.
+
+1. **Tailscale:** instalarlo en la compu-servidor y en los dispositivos de las operadoras, con cuentas de la misma red. Con `tailscale status` se ve el nombre de la compu.
+2. **`.env` de la compu-servidor:**
+   ```
+   DJANGO_DEBUG=0
+   DJANGO_SECRET_KEY='una clave propia'
+   DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,nombre-pc.tailXXXX.ts.net
+   DJANGO_CSRF_TRUSTED_ORIGINS=https://nombre-pc.tailXXXX.ts.net
+   DJANGO_HTTPS=1
+   ```
+   La clave se genera con `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. En `DJANGO_CSRF_TRUSTED_ORIGINS`, la dirección va con `https://` y **sin barra al final**.
+3. **Archivos estáticos:** `python manage.py collectstatic --noinput` (los sirve WhiteNoise).
+4. **Servidor:** `python -m waitress --listen=127.0.0.1:8000 config.wsgi:application`. Se usa `python -m` porque el Control de aplicaciones de Windows puede bloquear `waitress-serve.exe`.
+5. **HTTPS:** `tailscale serve --bg 8000`. La primera vez pide habilitar los certificados HTTPS en el panel de Tailscale. Se entra por `https://nombre-pc.tailXXXX.ts.net`.
+
+Waitress escucha solo en `127.0.0.1`: la única entrada es la dirección `https://` de Tailscale.
+
+`python manage.py check --deploy` deja dos advertencias **a propósito**:
+
+- **W008 (`SECURE_SSL_REDIRECT`):** el HTTPS lo pone Tailscale. Activarlo en Django provocaría redirecciones infinitas.
+- **W004 (HSTS):** no aporta, porque la única entrada ya es `https`, y mal configurado puede dejar el sitio inaccesible.
+
+Para desarrollo, volver a `DJANGO_DEBUG=1` y `DJANGO_HTTPS=0` y usar `runserver`.
 
 ## Tareas programadas y otros comandos
 

@@ -42,6 +42,18 @@ ALLOWED_HOSTS = [
     for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
 ]
+# Direcciones https:// desde las que se aceptan formularios (por ejemplo, la de
+# tailscale serve). Se toman del .env: DJANGO_CSRF_TRUSTED_ORIGINS, separadas por coma.
+CSRF_TRUSTED_ORIGINS = [
+    origen.strip()
+    for origen in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origen.strip()
+]
+# Con DJANGO_HTTPS=1 (puesta en marcha detrás de tailscale serve), las cookies de
+# sesión y de CSRF solo viajan por HTTPS. En desarrollo (runserver por http) queda apagado.
+USAR_HTTPS = os.environ.get('DJANGO_HTTPS', '0').strip().lower() in ('1', 'true', 'si', 'sí')
+SESSION_COOKIE_SECURE = USAR_HTTPS
+CSRF_COOKIE_SECURE = USAR_HTTPS
 
 
 # Application definition
@@ -64,6 +76,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -148,6 +161,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# Carpeta donde collectstatic junta los estáticos para servirlos con WhiteNoise
+# (no se sube a git; se genera con: python manage.py collectstatic).
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Archivos subidos (resoluciones adjuntas, RF-16). No se define MEDIA_URL a
 # propósito: los archivos no se sirven públicamente, solo por una vista con permiso.
