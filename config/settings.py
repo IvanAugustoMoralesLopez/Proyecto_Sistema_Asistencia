@@ -42,6 +42,13 @@ ALLOWED_HOSTS = [
     for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
 ]
+# Direcciones https:// desde las que se aceptan formularios (por ejemplo, la de
+# tailscale serve). Se toman del .env: DJANGO_CSRF_TRUSTED_ORIGINS, separadas por coma.
+CSRF_TRUSTED_ORIGINS = [
+    origen.strip()
+    for origen in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origen.strip()
+]
 
 
 # Application definition
